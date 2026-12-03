@@ -133,10 +133,18 @@ namespace EverythingWorld.World
             pour = Mathf.MoveTowards(pour, on ? 1f : 0f, dt / 8f); return pour;
         }
 
+        public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere; Camera viewCam;
+
         void Update()
         {
             var dt = Time.deltaTime; var t = Time.time;
             var here = SkyDirector.Instance != null && SkyDirector.Instance.CurrentLand == Land;
+            // shut in by the wood, less of the far world is drawn
+            if (viewCam == null) viewCam = Camera.main;
+            var wantView = here && enclosed != null && viewCam != null ? Mathf.Lerp(1f, .42f, enclosed(viewCam.transform.position)) : 1f;
+            viewScale = Mathf.MoveTowards(viewScale, wantView, dt * .2f);
+            if (here) LandCuller.ViewScale = viewScale; else if (wasHere) LandCuller.ViewScale = 1f;
+            wasHere = here;
             var d = MusicDirector.Instance; var playing = d != null && d.CurrentSlot.IsValid;
             var energy = SurpriseDirector.Energy;
             var id = MusicDirector.ForcedTrackId ?? (playing ? d.CurrentSlot.track.id : null);

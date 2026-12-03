@@ -369,6 +369,12 @@ The benches at the new places can be sat on.
 
 The roadside benches in the forest can be sat on.
 
+**The wood:** Grown by rule round everything laid out by hand, never across a road or a clearing. Beside the roads it is young and light: pale alders that catch the road lamps, mossy bigleaf maples with yellow-green crowns and moss hanging from their limbs, vine maple and salal. A few steps in the stands close: tall firs with tiers of drooping boughs, slender hemlocks with bent tops under them, silver snags with bracket fungus. Furthest from any road it is old growth: giant red cedars on buttressed roots with dead silver tops, great firs, fallen giants turned to nurse logs with young trees growing along their backs. Fern glades open here and there, and the wood thins toward the coast. Only trunks are solid, so nothing is closed off, but the roads are the plain way through. The falls stay in view from the crossroads.
+- **The Back Trail:** narrow needle paths joining the outer clearings and places to one another, so the logging roads are no longer dead ends. Foxfire glows blue-green on old stumps along it, and in three places it passes under a fallen giant caught in the fork of a great fir.
+- **Three hidden places** deep in the old growth, each down a faint way marked by glowing branches: **the Hollow Cedar**, the biggest tree in the wood, with a cleft to walk in by and a lantern and a stool inside; **the Nurse Log**, a colossal fallen cedar lit all down its side by foxfire, with a sawn round to sit on; and **the Old Ones**, seven giants in a ring with one shaft of pale gold light coming down onto a log seat.
+
+Shut in by the wood, the game draws less of the far world.
+
 ### The Post-Punk Docklands
 *40 songs · 25 artists · 0.52 km² · built in Unity*
 

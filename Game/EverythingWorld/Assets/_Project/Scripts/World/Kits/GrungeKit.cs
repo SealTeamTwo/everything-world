@@ -252,7 +252,8 @@ namespace EverythingWorld.World
                 for (var k = 0; k <= HighwayClear; k++) Remember(HighwayPoint(new Vector3(a.x, 0, a.z), front, k, ctx), 900);
             }
             RainwoodPlaces(ctx, mk, solid);
-            Forest(ctx, mk, solid);
+            keepClear.Clear(); growing = true; Forest(ctx, mk, solid); growing = false;
+            GrowWays(ctx, mk, solid); GrowWood(ctx, mk, solid);
             mk.Build("Grunge Rainwood", ctx.Root, false);
             soft.Build("Rainwood pines", ctx.Root, false);
             solid.BuildCollider("Grunge Rainwood walls", ctx.Root);
@@ -709,25 +710,28 @@ namespace EverythingWorld.World
                 var top = OnBluff(px, pz, -8f);
                 if (roll < .012f && towers < 3 && !top && Open(ctx, px, pz, 6f)) { Lookout(ctx, mk, solid, p); towers++; }
                 else if (roll < .03f && trailers < 10 && !top && Open(ctx, px, pz, 6f)) { Trailer(ctx, mk, solid, p, null); trailers++; }
-                else if (roll < .04f && booths < 4 && NearPath(px, pz, 8f) && !top) { PhoneBooth(ctx, mk, solid, p); booths++; }
-                else if (roll < .07f && benches < 14 && NearPath(px, pz, 9f)) { Bench(ctx, mk, solid, p); benches++; }
-                else if (roll < .08f && piles < 10 && !top) { LogPile(ctx, mk, solid, p); piles++; }
-                else if (roll < .09f && cars < 7 && !top) { OldCar(ctx, mk, solid, p); cars++; }
+                else if (roll < .04f && booths < 4 && NearPath(px, pz, 8f) && !top) { PhoneBooth(ctx, mk, solid, p); Keep(p, 1.6f); booths++; }
+                else if (roll < .07f && benches < 14 && NearPath(px, pz, 9f)) { Bench(ctx, mk, solid, p); Keep(p, 3f); benches++; }
+                else if (roll < .08f && piles < 10 && !top) { LogPile(ctx, mk, solid, p); Keep(p, 4.2f); piles++; }
+                else if (roll < .09f && cars < 7 && !top) { OldCar(ctx, mk, solid, p); Keep(p, 3.2f); cars++; }
                 else if (roll < .09f + stand * .72f) { Pine(ctx, p, ctx.Range(.85f, 1.45f)); pines++; if (ctx.Chance(.3f)) { var q = ctx.OnGround(px + ctx.Range(-4.5f, 4.5f), pz + ctx.Range(-4.5f, 4.5f)); if (Open(ctx, q.x, q.z, 1.5f)) { Pine(ctx, q, ctx.Range(.6f, 1.1f)); pines++; } } }
                 else
                 {
                     var r2 = ctx.Range(0f, 1f);
-                    if (r2 < .1f) { FallenLog(ctx, mk, solid, p); logs++; }
-                    else if (r2 < .17f) { var sr = ctx.Range(.4f, .8f); mk.Prism(bark, p - Vector3.up * .3f, Vector3.up, sr, ctx.Range(.6f, 1.2f), 8); mk.Blob(moss, p + Vector3.up * .8f, new Vector3(sr * .8f, .15f, sr * .8f), ctx.Rng, .1f); ArtistBits.PostCollider(ctx.Root, p, 1.2f, sr * 1.15f); stumps++; }
-                    else if (r2 < .23f) { var s = ctx.Range(1f, 2.6f); mk.Blob(rock, p + Vector3.up * s * .4f, new Vector3(s, s * .7f, s * .9f), ctx.Rng, .3f); mk.Blob(moss, p + Vector3.up * s * .95f, new Vector3(s * .8f, s * .2f, s * .7f), ctx.Rng, .4f); BoxCol(ctx.Root, p + Vector3.up * s * .45f, new Vector3(s * 2.7f, s * 1.7f, s * 2.6f), Quaternion.identity); rocks++; }
+                    if (r2 < .1f) { FallenLog(ctx, mk, solid, p); Keep(p, 5.2f); logs++; }
+                    else if (r2 < .17f) { var sr = ctx.Range(.4f, .8f); mk.Prism(bark, p - Vector3.up * .3f, Vector3.up, sr, ctx.Range(.6f, 1.2f), 8); mk.Blob(moss, p + Vector3.up * .8f, new Vector3(sr * .8f, .15f, sr * .8f), ctx.Rng, .1f); ArtistBits.PostCollider(ctx.Root, p, 1.2f, sr * 1.15f); Keep(p, sr + .6f); stumps++; }
+                    else if (r2 < .23f) { var s = ctx.Range(1f, 2.6f); mk.Blob(rock, p + Vector3.up * s * .4f, new Vector3(s, s * .7f, s * .9f), ctx.Rng, .3f); mk.Blob(moss, p + Vector3.up * s * .95f, new Vector3(s * .8f, s * .2f, s * .7f), ctx.Rng, .4f); BoxCol(ctx.Root, p + Vector3.up * s * .45f, new Vector3(s * 2.7f, s * 1.7f, s * 2.6f), Quaternion.identity); Keep(p, s * 1.5f); rocks++; }
                 }
             }
-            Debug.Log($"The Grunge Rainwood: bluff {(hasBluff ? bluffR.ToString("0") + " m" : "none")}, river {river2.Count} points, {pines} pines, {logs} logs, {stumps} stumps, {rocks} boulders, {trailers} trailers, {piles} log piles, {cars} cars, {towers} lookouts, {booths} phone booths, {benches} benches");
+            Debug.Log($"The Grunge Rainwood: bluff {(hasBluff ? bluffR.ToString("0") + " m" : "none")}, river {river2.Count} points, {logs} logs, {stumps} stumps, {rocks} boulders, {trailers} trailers, {piles} log piles, {cars} cars, {towers} lookouts, {booths} phone booths, {benches} benches");
         }
 
         /// A tall Pacific pine: a straight dark trunk, bare low down, with tiers of drooping dark-green boughs.
         void Pine(LandContext ctx, Vector3 at, float s)
         {
+            // while the forest is being laid out the pines are left to the grown wood (GrungeGrowth); the dice are still
+            // rolled, so everything else stays exactly where it was
+            if (growing) { ctx.Chance(.5f); for (var k = 0; k < 12; k++) ctx.Range(0f, 1f); return; }
             var up = Vector3.up; var h = 17f * s;
             soft.Prism(bark, at - up * .4f, up, .4f * s, h * .75f, 7, .5f);
             var tiers = 6; var m = ctx.Chance(.5f) ? pine : pineDark;
@@ -852,16 +856,17 @@ namespace EverythingWorld.World
             {
                 var px = x + ((float)rng.NextDouble() - .5f) * step; var pz = z + ((float)rng.NextDouble() - .5f) * step;
                 if (!ctx.IsLand(px, pz, 1f) || NearPath(px, pz, 2.8f) || InNoGrass(px, pz, 0f) || InFootprint(ctx, px, pz, -2f) || InRiver(px, pz, 1.5f)) continue;
-                var n = WindMesh.Patch(px, pz, .04f, 1f); if (n < .38f) continue;   // bare needle litter
+                var th = Thick(px, pz);
+                var n = WindMesh.Patch(px, pz, .04f, 1f); if (n < (th > .2f ? .22f : .38f)) continue;   // bare needle litter (less of it under the wood)
                 var key = (Mathf.FloorToInt(px / 70f), Mathf.FloorToInt(pz / 70f));
                 if (!meshes.TryGetValue(key, out var wm)) meshes[key] = wm = new WindMesh();
                 var at = new Vector3(px, ctx.Ground(px, pz) - .04f, pz);
                 var col = Color.Lerp(new Color(.12f, .24f, .18f), new Color(.27f, .37f, .19f), Mathf.Clamp01(WindMesh.Patch(px, pz, .025f, 2f) * .8f + (float)rng.NextDouble() * .2f));
                 var bed = WindMesh.Patch(px, pz, .028f, 3f);
-                if (bed > .55f && rng.NextDouble() < .62)
+                if (bed > .55f && rng.NextDouble() < .62 || bed <= .55f && th > .3f && rng.NextDouble() < .3)
                 {
                     // a fern bed: the deeper in, the bigger the ferns
-                    wm.Bracken(at, .6f + (bed - .55f) * 1.2f + (float)rng.NextDouble() * .5f, col, Color.Lerp(col, new Color(.35f, .5f, .25f), .4f), rng, 5 + rng.Next(3)); ferns++;
+                    wm.Bracken(at, .6f + Mathf.Max(0f, bed - .55f) * 1.2f + th * .3f + (float)rng.NextDouble() * .5f, col, Color.Lerp(col, new Color(.35f, .5f, .25f), .4f), rng, 5 + rng.Next(3)); ferns++;
                 }
                 else if (WindMesh.Patch(px, pz, .02f, 4f) < .5f)
                 {
