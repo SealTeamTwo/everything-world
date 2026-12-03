@@ -80,6 +80,7 @@ namespace EverythingWorld.World
             }
             Level(data, index, heart, 14f, 34f);
             foreach (var (at, r) in PlaceRings) Level(data, index, at, r, r + 14f);
+            Level(data, index, CampAt, 56f, 92f); Level(data, index, FoodAt, 16f, 34f); Level(data, index, SynthAt, 13f, 28f);
         }
 
         static void Level(IslandWorldData data, int index, Vector2 c, float flat, float blend)
@@ -159,7 +160,7 @@ namespace EverythingWorld.World
         }
 
         bool Open(LandContext ctx, float x, float z, float pad) =>
-            ctx.IsLand(x, z, 4f) && !InFootprint(ctx, x, z, pad) && !NearPath(x, z, pad + 2f) && !InNoGrass(x, z, pad)
+            ctx.IsLand(x, z, 4f) && !InFootprint(ctx, x, z, pad) && !NearPath(x, z, pad + 2f) && !InNoGrass(x, z, pad) && !InDistrict(x, z, pad)
             && Vector2.Distance(new Vector2(x, z), new Vector2(center.x, center.z)) > 24f + pad;
 
         /// A festival light: a pole with a cluster of coloured lamps (a light tower when tall).
