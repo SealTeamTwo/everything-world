@@ -218,7 +218,9 @@ namespace EverythingWorld.World
             Trails(ctx, mk, solid);
             SongPlaces(ctx, mk, solid);
             HillPlaces(ctx, mk, solid);
+            ThicketWays(ctx, mk, solid);
             Wilds(ctx, mk, solid);
+            ThicketGrowth(ctx, mk, solid);
             mk.Build("Fens scenery", ctx.Root, false);
             soft.Build("Soft foliage", ctx.Root, false);
             solid.BuildCollider("Fens walls", ctx.Root);
@@ -493,9 +495,8 @@ namespace EverythingWorld.World
         }
 
         /// A trail laid on the ground as one seamless strip, mitred at the bends.
-        void Strip(MeshKit mk, MeshKit solid, List<Vector3> pts, Material m)
+        void Strip(MeshKit mk, MeshKit solid, List<Vector3> pts, Material m, float w = 2.2f, float lift = .06f)
         {
-            const float w = 2.2f, lift = .06f;
             var n = pts.Count; var L = new Vector3[n]; var R = new Vector3[n];
             Vector3 Flat(Vector3 v) { v.y = 0; return v.normalized; }
             for (var i = 0; i < n; i++)
@@ -532,7 +533,7 @@ namespace EverythingWorld.World
             var grass = new Dictionary<(int, int), WindMesh>(); var reeds = new Dictionary<(int, int), WindMesh>();
             var rng = new System.Random(8181);
             const float step = 1.8f;
-            int sedge = 0, soft = 0, cotton = 0, blooms = 0, reedN = 0;
+            int sedge = 0, soft = 0, cotton = 0, blooms = 0, reedN = 0, ferns = 0;
             for (var x = ctx.MinX; x < ctx.MaxX; x += step)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += step)
             {
@@ -553,6 +554,16 @@ namespace EverythingWorld.World
                     if (waterY - g > 2.5f) continue;   // too deep for reeds, or a dry hollow below the lake's level
                     var depth = waterY - g;
                     wr.Tuft(new Vector3(px, g - .04f, pz), depth + .9f + (float)rng.NextDouble() * .8f, col, Color.Lerp(col, DustyPink, .25f), rng, 3, .04f, .1f); reedN++;
+                    continue;
+                }
+                var th = Thick(px, pz);
+                if (th > .12f)
+                {
+                    // under the wood: fern and bracken, thick along its edges, thinner in the deep shade
+                    if (rng.NextDouble() > (th < .55f ? .92 : .62)) continue;
+                    if (!grass.TryGetValue(key, out var wf)) grass[key] = wf = new WindMesh();
+                    var fc = Color.Lerp(new Color(.3f, .44f, .4f), new Color(.46f, .5f, .52f), WindMesh.Patch(px, pz, .03f, 8f));
+                    wf.Bracken(new Vector3(px, g - .04f, pz), .55f + th * .7f + (float)rng.NextDouble() * .35f, fc, Color.Lerp(fc, Lilac, .3f), rng, 6); ferns++;
                     continue;
                 }
                 var n = WindMesh.Patch(px, pz, .025f, 3f);
@@ -585,7 +596,7 @@ namespace EverythingWorld.World
             }
             foreach (var kv in grass) kv.Value.Build("Fen grass", ctx.Root, grassMat);
             foreach (var kv in reeds) kv.Value.Build("Reeds", ctx.Root, reedMat);
-            Debug.Log($"The Shoegaze Fens ground cover: {sedge} sedge tussocks, {soft} hill-grass tufts, {cotton} cotton-grass tufts, {blooms} flowers, {reedN} reeds");
+            Debug.Log($"The Shoegaze Fens ground cover: {sedge} sedge tussocks, {soft} hill-grass tufts, {cotton} cotton-grass tufts, {blooms} flowers, {reedN} reeds, {ferns} ferns under the wood");
         }
     }
 }

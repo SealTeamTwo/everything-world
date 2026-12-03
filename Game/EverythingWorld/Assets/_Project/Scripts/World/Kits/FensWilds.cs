@@ -100,9 +100,11 @@ namespace EverythingWorld.World
             {
                 float px = x + ctx.Range(0f, cell), pz = z + ctx.Range(0f, cell);
                 if (InMarsh(px, pz, -6f) || !Open(ctx, px, pz, 5f)) continue;
+                var inWood = Thick(px, pz) > .1f;                                    // the wood grows its own; loose lamps, benches and speakers are gone (they read as sprinkled)
                 var p = ctx.OnGround(px, pz);
                 var toFen = new Vector3(heart.x - px, 0, heart.y - pz).normalized;
                 var roll = ctx.Range(0f, 1f);
+                if (inWood || roll >= .6f) continue;
                 if (roll < .3f) { Willow(ctx, mk, soft, p, ctx.Range(.8f, 1.2f)); willows++; }
                 else if (roll < .52f)
                 {
@@ -192,6 +194,7 @@ namespace EverythingWorld.World
                 float px = x + ctx.Range(-8f, 8f), pz = z + ctx.Range(-8f, 8f);
                 if (InMarsh(px, pz, -4f) || !Open(ctx, px, pz, 2.5f) || !ctx.IsFree(px, pz, 2f)) continue;
                 var roll = ctx.Range(0f, 1f);
+                if (Thick(px, pz) > .5f) continue;
                 if (roll < .38f)
                 {
                     var col = bells[(int)(ctx.Range(0f, 2.99f))]; var glow = GlowM(col, 1.3f);
