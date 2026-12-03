@@ -63,8 +63,14 @@ namespace EverythingWorld.World
         {
             // vacant lots and worn grass; sand at the water's edge
             if (height < 3.2f) color = Color.Lerp(new Color(.88f, .8f, .6f), new Color(.8f, .72f, .54f), patch);
-            else if (slope > 26f) color = Color.Lerp(new Color(.42f, .4f, .38f), new Color(.5f, .47f, .44f), patch);
-            else color = patch > .55f ? Color.Lerp(new Color(.4f, .56f, .3f), new Color(.34f, .5f, .28f), patch) : Color.Lerp(new Color(.58f, .55f, .5f), new Color(.66f, .62f, .55f), Mathf.SmoothStep(0f, 1f, patch / .55f));
+            else
+            {
+                color = patch > .55f ? Color.Lerp(new Color(.4f, .56f, .3f), new Color(.34f, .5f, .28f), patch) : Color.Lerp(new Color(.58f, .55f, .5f), new Color(.66f, .62f, .55f), Mathf.SmoothStep(0f, 1f, patch / .55f));
+                // bare rock comes in gradually with the slope: a hard line at 26 degrees left single dark triangles
+                // scattered over the mountainside
+                var rock = Color.Lerp(new Color(.42f, .4f, .38f), new Color(.5f, .47f, .44f), patch);
+                color = Color.Lerp(color, rock, Mathf.Clamp01((slope - 24f) / 20f));
+            }
             color.a = 1f;
             return true;
         }

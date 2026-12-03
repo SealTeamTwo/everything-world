@@ -122,7 +122,7 @@ namespace EverythingWorld.World
                 }
             }
             var sp = new Vector3(c.x, 0, c.z) + face * (clearR - .6f) + side * 2.2f; sp.y = onIce ? lakeLevel + .03f : ctx.Ground(sp.x, sp.z); var rot = Quaternion.LookRotation(face);
-            mk.Prism(darkWood, sp - Vector3.up * .2f, Vector3.up, .07f, 1.75f, 5);
+            mk.Prism(darkWood, sp - Vector3.up * .2f - face * .1f, Vector3.up, .07f, 1.75f, 5);   // behind the board: through its middle, it stood in front of the lettering
             mk.Box(darkWood, sp + Vector3.up * 1.32f, new Vector3(2.3f, .4f, .07f), rot); mk.Box(snowTop, sp + Vector3.up * 1.545f, new Vector3(2.3f, .05f, .1f), rot);
             ArtistBits.Label(ctx.Root, sign, sp + Vector3.up * 1.32f + face * .045f, face, .12f, Ink, TextAnchor.MiddleCenter);
             mk.Blob(WorldMaterials.Glow(col, 2f), sp + Vector3.up * 1.72f, Vector3.one * .08f, ctx.Rng, 0f);

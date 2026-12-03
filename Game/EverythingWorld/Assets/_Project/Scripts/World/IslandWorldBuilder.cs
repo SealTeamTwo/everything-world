@@ -174,7 +174,9 @@ namespace EverythingWorld.World
                 corner[0] = Data.VertexPosition(c, r); corner[1] = Data.VertexPosition(c + 1, r);
                 corner[2] = Data.VertexPosition(c + 1, r + 1); corner[3] = Data.VertexPosition(c, r + 1);
                 var top = Mathf.Max(Mathf.Max(corner[0].y, corner[1].y), Mathf.Max(corner[2].y, corner[3].y));
-                if (top < -2.5f) continue; // open sea: hidden under the water anyway
+                // open sea: not drawn. The seabed is drawn down to where the water has reached its deepest colour
+                // (Water.shader's depth range, 7 m), or the sea shows a square-stepped edge where the seabed stops
+                if (top < -8.5f) continue;
 
                 var island = CellIsland(c, r);
                 // alternate the diagonal so the facets don't line up
@@ -402,6 +404,7 @@ namespace EverythingWorld.World
             var size = Mathf.Max(Data.layout.width, Data.layout.depth) * 1.6f;
             sea.transform.localPosition = new Vector3(Data.layout.width / 2, Data.layout.waterLevel, Data.layout.depth / 2);
             sea.transform.localScale = new Vector3(size / 10f, 1, size / 10f);
+            Shader.SetGlobalFloat("_EW_WaterY", Data.layout.waterLevel);   // the mist pass stops at the sea's surface
             // the Water shader: ripples, shallows and depths, shore foam, sun glitter and a hint of sky reflection
             var water = Shader.Find("Everything World/Water");
             var r = sea.GetComponent<Renderer>();

@@ -376,8 +376,34 @@ namespace EverythingWorld.World
         /// The rainbow over the bay, beyond the beach: six great bands (RootsLife brightens them).
         void Rainbow(LandContext ctx, MeshKit mk)
         {
-            var c = center + D * (roadL + 170f); c.y = waterY - 6f;
-            for (var b = 0; b < 6; b++) { var r = 150f - b * 5f; var prev = c - S * r; for (var k = 1; k <= 40; k++) { var a = k / 40f * Mathf.PI; var p = c - S * Mathf.Cos(a) * r + Vector3.up * Mathf.Sin(a) * r; mk.Prism(bowM[b], prev, (p - prev).normalized, 2.6f, Vector3.Distance(prev, p) + .4f, 5); prev = p; } }
+            // it stands over this land's own water: it used to come down through the next land's towers. The first
+            // place, turn and size that keeps its whole span (and 45 m either side) clear of every other land wins
+            var data = ctx.Data; var own = ctx.Island;
+            bool Free(Vector3 at, Vector3 along, float R)
+            {
+                var across = Vector3.Cross(Vector3.up, along);
+                for (var k = -10; k <= 10; k++) foreach (var e in new[] { 0f, -45f, 45f })
+                { var q = at + along * (k / 10f * (R + 20f)) + across * e; var o = data.IslandAt(q.x, q.z); if (o != null && o != own) return false; }
+                return true;
+            }
+            var c = center + D * (roadL + 170f); var span = S; var R0 = 150f; var found = false;
+            foreach (var R in new[] { 150f, 120f, 95f, 70f })
+            {
+                foreach (var dist in new[] { roadL + 170f, roadL + 110f, roadL + 230f, roadL + 50f, 0f })
+                {
+                    foreach (var turn in new[] { 0f, 30f, -30f, 60f, -60f, 90f })
+                    {
+                        var at = center + D * dist; var along = Quaternion.AngleAxis(turn, Vector3.up) * S;
+                        if (!Free(at, along, R)) continue;
+                        c = at; span = along; R0 = R; found = true; break;
+                    }
+                    if (found) break;
+                }
+                if (found) break;
+            }
+            if (!found) return;
+            c.y = waterY - 6f;
+            for (var b = 0; b < 6; b++) { var r = R0 - b * 5f * R0 / 150f; var prev = c - span * r; for (var k = 1; k <= 40; k++) { var a = k / 40f * Mathf.PI; var p = c - span * Mathf.Cos(a) * r + Vector3.up * Mathf.Sin(a) * r; mk.Prism(bowM[b], prev, (p - prev).normalized, 2.6f * R0 / 150f, Vector3.Distance(prev, p) + .4f, 5); prev = p; } }
         }
 
         /// Wet green grass in patches: thick long grass on the hills, short turf the goats keep down, and patches in

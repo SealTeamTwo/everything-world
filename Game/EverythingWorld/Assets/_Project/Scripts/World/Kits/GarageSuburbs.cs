@@ -148,11 +148,18 @@ namespace EverythingWorld.World
                     for (var k = 0; k < n; k++)
                     {
                         float u0 = Mathf.Lerp(o0, o1, k / (float)n), u1 = Mathf.Lerp(o0, o1, (k + 1f) / n);
-                        mk.Quad(m, G(a, u0) + l, G(a, u1) + l, G(b, u1) + l, G(b, u0) + l, (a + b) / 2f - up * 2f);
+                        // in short pieces along its length too: a 4 m piece bridged the folds in the ground, and the
+                        // grass came up through the asphalt in zigzags
+                        const int along = 4;
+                        for (var j = 0; j < along; j++)
+                        {
+                            Vector3 p0 = Vector3.Lerp(a, b, j / (float)along), p1 = Vector3.Lerp(a, b, (j + 1f) / along);
+                            mk.Quad(m, G(p0, u0) + l, G(p0, u1) + l, G(p1, u1) + l, G(p1, u0) + l, (a + b) / 2f - up * 2f);
+                        }
                     }
                 }
-                Band(road, -SubRoadHalf, SubRoadHalf, .09f);
-                foreach (var s in new[] { -1f, 1f }) Band(pave, s * SubRoadHalf, s * (SubRoadHalf + SubWalk), .13f);
+                Band(road, -SubRoadHalf, SubRoadHalf, .12f);
+                foreach (var s in new[] { -1f, 1f }) Band(pave, s * SubRoadHalf, s * (SubRoadHalf + SubWalk), .16f);
             }
             var roadCount = 0;
             // the long streets, parallel to the Row

@@ -26,6 +26,7 @@ Shader "Everything World/Height Fog"
             float4 _EW_FogSun;
             float4 _EW_FogParams;
             float4 _EW_SunDir;
+            float _EW_WaterY;       // the sea's level (IslandWorldBuilder.BuildSea)
 
             half4 Frag(Varyings input) : SV_Target
             {
@@ -40,6 +41,11 @@ Shader "Everything World/Height Fog"
                     float raw = lerp(UNITY_NEAR_CLIP_VALUE, 1, SampleSceneDepth(uv));
                 #endif
                 float3 world = ComputeWorldSpacePosition(uv, raw, UNITY_MATRIX_I_VP);
+                // the sea doesn't write depth, so under it this sees the seabed, or nothing at all where the open
+                // sea has none: stop at the sea's surface instead, so the mist lies evenly on the water
+                float camY = _WorldSpaceCameraPos.y;
+                if (world.y < _EW_WaterY && camY > _EW_WaterY)
+                    world = lerp(_WorldSpaceCameraPos, world, (camY - _EW_WaterY) / (camY - world.y));
                 float3 ray = world - _WorldSpaceCameraPos;
                 float dist = min(length(ray), 2500.0);
                 float3 dir = normalize(ray);

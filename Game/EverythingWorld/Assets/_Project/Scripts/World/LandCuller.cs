@@ -30,6 +30,9 @@ namespace EverythingWorld.World
             // also anything under a land's life script (BayouLife, FolkLife…): its movers are often built at the origin
             // and moved into place later, so their bounds now would be wrong (and its CloudLayer only arrives in Start)
             foreach (var mb in lands.GetComponentsInChildren<MonoBehaviour>(true)) if (mb != null && mb.GetType().Name.EndsWith("Life")) skip.Add(mb.transform);
+            // things seen only from their own land (a giant sun, a moon) are switched by LandOnly: watching them here too
+            // switched them back on from the next land, where they showed as huge flat discs seen from behind
+            foreach (var lo in lands.GetComponentsInChildren<LandOnly>(true)) skip.Add(lo.transform);
             foreach (var r in lands.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (UnderAny(r.transform, skip) || !r.enabled || r.GetComponent<Billboard>() != null) continue;   // hidden on purpose, or shown by its own script
