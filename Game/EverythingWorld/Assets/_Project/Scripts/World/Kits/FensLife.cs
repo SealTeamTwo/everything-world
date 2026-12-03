@@ -243,6 +243,8 @@ namespace EverythingWorld.World
             bellRings = bgo.transform; bgo.SetActive(false);
         }
 
+        public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere;
+
         void Update()
         {
             var dt = Time.deltaTime; var t = Time.time; var now = SharedChance.Now;
@@ -287,6 +289,13 @@ namespace EverythingWorld.World
             }
             if (sunDisc != null) sunDisc.SetColor("_EmissionColor", Gold * (2f + 10f * sunE + Mathf.Sin(t * 1.3f) * .3f));
             if (mirrors != null) mirrors.SetColor("_EmissionColor", new Color(1f, .9f, .7f) * (.3f + 3f * sunE));
+
+            // shut in by the wood you cannot see far, so less of the world is drawn (eased, so nothing snaps)
+            if (cam == null) cam = Camera.main;
+            var wantView = here && enclosed != null && cam != null ? Mathf.Lerp(1f, .42f, enclosed(cam.transform.position)) : 1f;
+            viewScale = Mathf.MoveTowards(viewScale, wantView, dt * .2f);
+            if (here) LandCuller.ViewScale = viewScale; else if (wasHere) LandCuller.ViewScale = 1f;
+            wasHere = here;
 
             if (here)
             {

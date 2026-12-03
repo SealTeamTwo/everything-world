@@ -20,7 +20,11 @@ namespace EverythingWorld.World
 
         public const float Grass = 220f, Small = 400f, Glow = 650f, Medium = 900f, Big = 1600f;
 
-        public void Init(Transform lands) { items.Clear(); lights.Clear(); Add(lands); }
+        /// 1 normally. A land sets it lower while you stand shut in by something dense (deep wood), where you cannot see
+        /// far anyway: everything normally drawn beyond 350 m is then drawn only to that share of its distance.
+        public static float ViewScale = 1f;
+
+        public void Init(Transform lands) { ViewScale = 1f; items.Clear(); lights.Clear(); Add(lands); }
 
         /// Starts watching everything under 'lands' (a land just built), as well as what it watches already.
         public void Add(Transform lands)
@@ -38,8 +42,9 @@ namespace EverythingWorld.World
                 if (UnderAny(r.transform, skip) || !r.enabled || r.GetComponent<Billboard>() != null) continue;   // hidden on purpose, or shown by its own script
                 var b = r.bounds; var size = b.size.magnitude;
                 var mat = r.sharedMaterial; var shader = mat != null && mat.shader != null ? mat.shader.name : "";
-                float far;
-                if (shader.Contains("Wind")) far = Grass;   // swaying grass only: "Soft…" meshes (tree crowns, leaves) are culled by size, so far trees keep their crowns
+                float far; var own = r.GetComponentInParent<CullFar>();
+                if (own != null) far = own.far;
+                else if (shader.Contains("Wind")) far = Grass;   // swaying grass only: "Soft…" meshes (tree crowns, leaves) are culled by size, so far trees keep their crowns
                 else if (shader.Contains("Glow Halo")) far = Glow;
                 else if (size < 8f) far = Small;
                 else if (size < 60f) far = Medium;
@@ -70,13 +75,13 @@ namespace EverythingWorld.World
         {
             if (cam == null) cam = Camera.main;
             if (cam == null || items.Count == 0) return;
-            var c = cam.transform.position;
+            var c = cam.transform.position; var vs = Mathf.Clamp(ViewScale, .3f, 1f); vs *= vs;
             for (var k = 0; k < count && items.Count > 0; k++)
             {
                 if (next >= items.Count) next = 0;
                 var it = items[next++];
                 if (it.r == null) continue;
-                var on = it.b.SqrDistance(c) < it.far2;
+                var on = it.b.SqrDistance(c) < (it.far2 > 350f * 350f ? it.far2 * vs : it.far2);
                 if (it.r.enabled != on) it.r.enabled = on;
             }
             for (var k = 0; k < lightCount && lights.Count > 0; k++)
@@ -89,4 +94,8 @@ namespace EverythingWorld.World
             }
         }
     }
+
+    /// Put on a built mesh (or the parent of its chunks) to say how far away it is still drawn, instead of LandCuller
+    /// judging by its size.
+    public class CullFar : MonoBehaviour { public float far = 300f; }
 }

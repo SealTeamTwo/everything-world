@@ -14,7 +14,10 @@ namespace EverythingWorld.World
     public partial class FensKit
     {
         const float DCell = 2f, DReach = 16f;
+        const float BCell = 6f, TreesFar = 240f;
         float[] dfield; int dnx, dnz; float dminX, dminZ;
+        float[] bfield; int bnx, bnz;
+        MeshKit tk, tsoft;
         readonly List<Vector3> groves = new List<Vector3>();
         readonly List<List<Vector3>> deerPaths = new List<List<Vector3>>();
         Material birchBark, birchBand, alderBark, spruceBark;
@@ -26,11 +29,31 @@ namespace EverythingWorld.World
             if (dfield == null || !shaped) return 0f;
             var t = Vector2.Distance(new Vector2(x, z), heart) - Edge(x, z);
             if (t < 12f) return 0f;
+            var edgeOfLand = Border(x, z); if (edgeOfLand <= 0f) return 0f;
             var warp = (WindMesh.Patch(x, z, .012f, 21f) - .5f) * 56f;
-            var band = Mathf.SmoothStep(0f, 1f, (t - 14f) / 20f) * (1f - Mathf.SmoothStep(0f, 1f, (t + warp - 122f) / 40f));
+            var belt = 1f - Mathf.SmoothStep(0f, 1f, (t + warp - 122f) / 40f);                              // the deep belt round the fen
+            var outer = .64f * Mathf.SmoothStep(0f, 1f, (WindMesh.Patch(x, z, .0065f, 23f) - .33f) / .14f);   // beyond it, lighter wood with wide openings of heath
+            var band = Mathf.SmoothStep(0f, 1f, (t - 14f) / 20f) * Mathf.Max(belt, outer) * edgeOfLand;
             if (band <= 0f) return 0f;
             band *= Mathf.SmoothStep(0f, 1f, (WindMesh.Patch(x, z, .021f, 22f) - .2f) / .16f);          // a few glades of its own
             return band * Mathf.SmoothStep(0f, 1f, (Clear(x, z) - 1.4f) / 6f);
+        }
+
+        /// How far inside the land a spot is: 1 well inside, less toward the land's border and the coast (the wood
+        /// thins there), 0 at the border itself.
+        float Border(float x, float z)
+        {
+            if (bfield == null) return 0f;
+            int i = Mathf.RoundToInt((x - dminX) / BCell), j = Mathf.RoundToInt((z - dminZ) / BCell);
+            if (i < 0 || j < 0 || i >= bnx || j >= bnz) return 0f;
+            return bfield[j * bnx + i];
+        }
+
+        /// How shut in by the wood a spot is, 0 to 1 (from the growth 14 m round it: a path through deep wood counts).
+        float Enclosed(Vector3 p)
+        {
+            var sum = 0f; for (var k = 0; k < 8; k++) { var a = k * Mathf.PI / 4f; sum += Thick(p.x + Mathf.Cos(a) * 14f, p.z + Mathf.Sin(a) * 14f); }
+            return Mathf.Clamp01(sum / 8f * 1.7f);
         }
 
         /// Metres to the nearest path or place (up to DReach).
@@ -112,19 +135,24 @@ namespace EverythingWorld.World
             {
                 var a = (k + .5f) * Mathf.PI * 2f / 12f; var mid = Round(a, 78f);
                 if (!ctx.IsLand(mid.x, mid.z, 20f) || WalkDist(mid.x, mid.z) < 26f) continue;
-                var far = 178f; while (far > 100f && !ctx.IsLand(Round(a, far).x, Round(a, far).z, 24f)) far -= 12f;
-                var pts = Wind(ctx, Round(a, 4f), Round(a, far));
+                var far = 430f; while (far > 100f && !ctx.IsLand(Round(a, far).x, Round(a, far).z, 24f)) far -= 12f;
+                var pts = Wind(ctx, Round(a, 4f), Round(a, far), 320);
                 if (pts.Count < 12) continue;
                 Lay(pts, 3000 + k, 1.9f, .08f); rides++;
             }
             // the walk all the way round, inside the wood
-            Vector3? prev = null; var ringLen = 0;
-            for (var k = 0; k <= 28; k++)
+            // (and a second, wider one out in the lighter wood, wherever the land reaches that far)
+            var ringLen = 0;
+            foreach (var (beyond, n, id0) in new[] { (76f, 28, 3100), (215f, 44, 3200) })
             {
-                var a = k * Mathf.PI * 2f / 28f; var t = Round(a, 76f + Mathf.Sin(k * 1.7f) * 9f);
-                if (!ctx.IsLand(t.x, t.z, 22f)) { prev = null; continue; }
-                if (prev.HasValue) { var pts = Wind(ctx, prev.Value, t, 60); if (pts.Count >= 3) { Lay(pts, 3100 + k, 2.1f, .1f); ringLen += pts.Count; prev = pts[pts.Count - 1]; continue; } }
-                prev = t;
+                Vector3? prev = null;
+                for (var k = 0; k <= n; k++)
+                {
+                    var a = k * Mathf.PI * 2f / n; var t = Round(a, beyond + Mathf.Sin(k * 1.7f) * 9f);
+                    if (!ctx.IsLand(t.x, t.z, 26f)) { prev = null; continue; }
+                    if (prev.HasValue) { var pts = Wind(ctx, prev.Value, t, 60); if (pts.Count >= 3) { Lay(pts, id0 + k, 2.1f, id0 == 3100 ? .1f : .12f); ringLen += pts.Count; prev = pts[pts.Count - 1]; continue; } }
+                    prev = t;
+                }
             }
             // three groves hidden in the wood, one in each third of the circle, on the gentlest ground well off any path
             for (var third = 0; third < 3; third++)
@@ -143,6 +171,14 @@ namespace EverythingWorld.World
             // the field of clear ground: every path and place, then the groves and the narrow ways in to them
             dminX = ctx.MinX; dminZ = ctx.MinZ; dnx = Mathf.CeilToInt((ctx.MaxX - ctx.MinX) / DCell) + 1; dnz = Mathf.CeilToInt((ctx.MaxZ - ctx.MinZ) / DCell) + 1;
             dfield = new float[dnx * dnz]; for (var i = 0; i < dfield.Length; i++) dfield[i] = DReach;
+            bnx = Mathf.CeilToInt((ctx.MaxX - ctx.MinX) / BCell) + 1; bnz = Mathf.CeilToInt((ctx.MaxZ - ctx.MinZ) / BCell) + 1; bfield = new float[bnx * bnz];
+            for (var j = 0; j < bnz; j++) for (var i = 0; i < bnx; i++)
+            {
+                float bx = dminX + i * BCell, bz = dminZ + j * BCell;
+                bfield[j * bnx + i] = !ctx.IsLand(bx, bz, 10f) ? 0f : !ctx.IsLand(bx, bz, 34f) ? .42f : !ctx.IsLand(bx, bz, 70f) ? .7f : 1f;
+            }
+            foreach (var (at, r) in PlaceRings) Stamp(at.x, at.y, r + 12f, 1f, 0f);            // the places on the hills keep their open ground and their views
+            life.enclosed = Enclosed;
             foreach (var (p, _) in walkPoints) Stamp(p.x, p.z, 1.1f, 1f, 0f);
             foreach (var c in noGrass) Stamp(c.x, c.z, c.y + 1f, 1f, 0f);
             for (var gi = 0; gi < groves.Count; gi++)
@@ -161,6 +197,7 @@ namespace EverythingWorld.World
         void ThicketGrowth(LandContext ctx, MeshKit mk, MeshKit solid)
         {
             if (dfield == null) return;
+            tk = new MeshKit(); tsoft = new MeshKit();
             foreach (var c in noGrass) Stamp(c.x, c.z, c.y + .6f, 1f, 0f);                 // whatever the hills were given since
             birchBark = WorldMaterials.Surface(new Color(.9f, .87f, .9f), World.Surface.Bark); birchBand = WorldMaterials.Surface(new Color(.24f, .2f, .26f), World.Surface.Bark);
             alderBark = WorldMaterials.Surface(new Color(.3f, .25f, .3f), World.Surface.Bark); spruceBark = WorldMaterials.Surface(new Color(.22f, .18f, .22f), World.Surface.Bark);
@@ -180,10 +217,10 @@ namespace EverythingWorld.World
                 if (!ctx.IsLand(px, pz, 12f) || Tilt(ctx, px, pz, 1.5f) > 2.4f) continue;
                 var p = ctx.OnGround(px, pz); if (p.y < waterY + .2f && InMarsh(px, pz, -30f)) continue;
                 var stand = WindMesh.Patch(px, pz, .017f, 31f); var tone = WindMesh.Pick(WindMesh.Patch(px, pz, .03f, 32f), 4);
-                var kind = stand < .36f ? 0 : stand > .64f && th > .55f ? 2 : stand > .64f ? (kindRoll < .5f ? 0 : 1) : 1;
-                if (kind == 0) { Birch(mk, solid, p, 6.5f + size * 4.5f + th * 1.5f, tone, rng); birches++; }
-                else if (kind == 1) { Alder(mk, solid, p, .8f + size * .5f + th * .25f, tone, rng); alders++; }
-                else { Spruce(mk, solid, p, 10f + size * 6f, rng); spruces++; }
+                var kind = stand < .36f ? 0 : stand > .64f && th > .5f ? 2 : stand > .64f ? (kindRoll < .5f ? 0 : 1) : 1;
+                if (kind == 0) { Birch(tk, solid, p, 6.5f + size * 4.5f + th * 1.5f, tone, rng); birches++; }
+                else if (kind == 1) { Alder(tk, solid, p, .8f + size * .5f + th * .25f, tone, rng); alders++; }
+                else { Spruce(tk, solid, p, 10f + size * 6f, rng); spruces++; }
                 if (kindRoll > .9f && th < .7f)
                 {
                     // a few small glowing caps at its foot
@@ -201,12 +238,12 @@ namespace EverythingWorld.World
             {
                 float px = x + R(0f, sc), pz = z + R(0f, sc); var roll = R(0f, 1f); var s = R(.8f, 1.7f);
                 var th = Thick(px, pz); if (th < .05f) continue;
-                var want = th < .5f ? .8f : .34f; if (roll > want) continue;
+                var want = th < .5f ? .5f : .3f; if (roll > want) continue;
                 if (!ctx.IsLand(px, pz, 8f) || InNoGrass(px, pz, .5f)) continue;
                 var p = ctx.OnGround(px, pz); var m = shrubM[WindMesh.Pick(WindMesh.Patch(px, pz, .04f, 33f), 3)];
-                soft.Blob(m, p + Vector3.up * s * .55f, new Vector3(s, s * .95f, s), rng, .32f);
-                soft.Blob(m, p + new Vector3(R(-.7f, .7f), .9f, R(-.7f, .7f)) * s, new Vector3(s * .7f, s * .7f, s * .7f), rng, .32f);
-                if (th < .5f && roll < .34f) { var b = bloom[WindMesh.Pick(WindMesh.Patch(px, pz, .02f, 34f), 3)]; for (var j = 0; j < 4; j++) soft.Blob(b, p + Vector3.up * s * .7f + new Vector3(R(-1f, 1f), R(0f, .9f), R(-1f, 1f)).normalized * s * .95f, Vector3.one * .16f, rng, .2f); }
+                tsoft.Blob(m, p + Vector3.up * s * .55f, new Vector3(s, s * .95f, s), rng, .32f);
+                tsoft.Blob(m, p + new Vector3(R(-.7f, .7f), .9f, R(-.7f, .7f)) * s, new Vector3(s * .7f, s * .7f, s * .7f), rng, .32f);
+                if (th < .5f && roll < .25f) { var b = bloom[WindMesh.Pick(WindMesh.Patch(px, pz, .02f, 34f), 3)]; for (var j = 0; j < 4; j++) tsoft.Blob(b, p + Vector3.up * s * .7f + new Vector3(R(-1f, 1f), R(0f, .9f), R(-1f, 1f)).normalized * s * .95f, Vector3.one * .16f, rng, .2f); }
                 shrubs++;
             }
             // the narrow ways in to the groves: a small light every few steps
@@ -226,6 +263,9 @@ namespace EverythingWorld.World
             var n = 0;
             foreach (var (p, w) in walkPoints) { if (w < 3100 || w >= 3200) continue; if (n++ % 90 == 30) Shot(ctx, "in the thicket " + n / 90, p + Vector3.up * 1.6f, p + new Vector3(heart.x - p.x, 0, heart.y - p.z).normalized * 3f + Vector3.Cross(Vector3.up, new Vector3(heart.x - p.x, 0, heart.y - p.z).normalized) * 8f + Vector3.up * 1.8f); }
             foreach (var k in new[] { 5, 27, 47 }) { var a = k * Mathf.PI * 2f / 64f; var c = Round(a, -8f); var o = Round(a, 60f); Shot(ctx, "the thicket from the water " + k, new Vector3(c.x, waterY + 1.7f, c.z), ctx.OnGround(o.x, o.z) + Vector3.up * 5f); }
+            // the wood is its own set of meshes, drawn only out to TreesFar: beyond that it is behind nearer trees and the fog
+            foreach (var go in new[] { tk.Build("Thicket trunks", ctx.Root, false), tsoft.Build("Thicket leaves", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = TreesFar;
+            Debug.Log($"The Shoegaze Fens: the Thicket's meshes: {tk.VertexCount / 3 + tsoft.VertexCount / 3} triangles in all, drawn out to {TreesFar:0} m");
             Debug.Log($"The Shoegaze Fens: the Thicket grew {birches} birches, {alders} alders, {spruces} spruces, {shrubs} shrubs, {caps} clusters of glowing caps");
         }
 
@@ -237,9 +277,9 @@ namespace EverythingWorld.World
             for (var k = 0; k < 4; k++) { var y = h * (.12f + k * .17f) + R(-.3f, .3f); mk.Prism(birchBand, p + lean * y, lean, r * (1.04f - y / h * .5f), .12f + (k % 2) * .1f, 6, 1f, 0f, false); }
             solid.Box(birchBark, p + lean * 1.2f, new Vector3(r * 2f + .14f, 2.7f, r * 2f + .14f));
             var top = p + lean * h; var m = birchLeaf[tone]; var m2 = birchLeaf[(tone + 3) % birchLeaf.Length]; var w = h * .17f;
-            soft.Blob(m, top - Vector3.up * h * .12f, new Vector3(w * 1.25f, h * .2f, w * 1.25f), rng, .3f);
-            soft.Blob(m2, top - Vector3.up * h * .27f + new Vector3(R(-w, w), 0, R(-w, w)), new Vector3(w * 1.05f, h * .13f, w * 1.05f), rng, .3f);
-            soft.Blob(m, top - Vector3.up * h * .34f + new Vector3(R(-w, w), 0, R(-w, w)) * 1.2f, new Vector3(w * .85f, h * .11f, w * .85f), rng, .3f);
+            tsoft.Blob(m, top - Vector3.up * h * .12f, new Vector3(w * 1.25f, h * .2f, w * 1.25f), rng, .3f);
+            tsoft.Blob(m2, top - Vector3.up * h * .27f + new Vector3(R(-w, w), 0, R(-w, w)), new Vector3(w * 1.05f, h * .13f, w * 1.05f), rng, .3f);
+            tsoft.Blob(m, top - Vector3.up * h * .34f + new Vector3(R(-w, w), 0, R(-w, w)) * 1.2f, new Vector3(w * .85f, h * .11f, w * .85f), rng, .3f);
         }
 
         void Alder(MeshKit mk, MeshKit solid, Vector3 p, float s, int tone, System.Random rng)
@@ -253,9 +293,9 @@ namespace EverythingWorld.World
             {
                 var d = (Quaternion.Euler(0, yaw + k * 120f, 0) * Vector3.forward * .8f + Vector3.up).normalized; var l = R(1.8f, 2.8f) * s;
                 mk.Prism(alderBark, fork - d * .2f, d, .15f * s, l, 5, .5f);
-                soft.Blob(alderLeaf[(tone + k) % alderLeaf.Length], fork + d * l + Vector3.up * .5f * s, new Vector3(R(1.9f, 2.6f), R(1.1f, 1.5f), R(1.9f, 2.6f)) * s, rng, .3f);
+                tsoft.Blob(alderLeaf[(tone + k) % alderLeaf.Length], fork + d * l + Vector3.up * .5f * s, new Vector3(R(1.9f, 2.6f), R(1.1f, 1.5f), R(1.9f, 2.6f)) * s, rng, .3f);
             }
-            soft.Blob(alderLeaf[tone], fork + Vector3.up * 2.9f * s, new Vector3(2.4f, 1.3f, 2.4f) * s, rng, .3f);
+            tsoft.Blob(alderLeaf[tone], fork + Vector3.up * 2.9f * s, new Vector3(2.4f, 1.3f, 2.4f) * s, rng, .3f);
         }
 
         void Spruce(MeshKit mk, MeshKit solid, Vector3 p, float h, System.Random rng)
@@ -267,7 +307,7 @@ namespace EverythingWorld.World
             for (var k = 0; k < tiers; k++)
             {
                 var f = k / (float)tiers; var th = (h - y) / (tiers - k) * 1.5f;
-                soft.Cone(m, p + Vector3.up * y, w * (1f - f * .72f), th, 7, R(0f, 50f));
+                tsoft.Cone(m, p + Vector3.up * y, w * (1f - f * .72f), th, 7, R(0f, 50f));
                 y += th * .52f;
             }
         }
@@ -324,7 +364,7 @@ namespace EverythingWorld.World
                     for (var k = 0; k < 6; k++)
                     {
                         var d = Quaternion.Euler(0, k * 60f + 30f, 0) * face; var q = G(c + d * 5.2f); var h = 8.5f + (k % 3) * 1.2f;
-                        Birch(mk, solid, q, h, k % 4, rng);
+                        Birch(tk, solid, q, h, k % 4, rng);
                         for (var j = 0; j < 2; j++)
                         {
                             var lp = q - d * (1.1f + j * .9f) + Quaternion.Euler(0, j * 90f - 45f, 0) * d * .5f + up * (2.5f + j * 1.1f + (k % 2) * .4f); var col = Glows[(k + j * 2) % Glows.Length];
