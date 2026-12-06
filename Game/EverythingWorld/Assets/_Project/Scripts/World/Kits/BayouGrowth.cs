@@ -19,7 +19,7 @@ namespace EverythingWorld.World
     public partial class BayouKit
     {
         const float GrownFar = 240f;
-        GrowthField grow; MeshKit tk, tl, tm, scrap; bool scrapping; System.Random grng;
+        GrowthField grow; MeshKit tk, tl, tm, tu, scrap; bool scrapping; System.Random grng;
         readonly List<Vector3> keepClear = new List<Vector3>(), hidden = new List<Vector3>();
         readonly List<List<Vector3>> faintWays = new List<List<Vector3>>(), traces = new List<List<Vector3>>();
         readonly Dictionary<(int, int), List<Vector3>> bigOnes = new Dictionary<(int, int), List<Vector3>>();
@@ -65,7 +65,8 @@ namespace EverythingWorld.World
             var c = grow.Clear(x, z); if (c < 1.6f) return 0f;
             if (InSwamp(x, z, 5f)) return 0f;
             var d = Wet(x, z); var ham = Mathf.SmoothStep(0f, 1f, (Hammock(x, z) - HammockFrom) / .08f);
-            var wood = d <= 0f ? .35f : d <= 12f ? .7f : d <= 24f ? Mathf.Max(.45f, ham) : ham;
+            var deep = Mathf.SmoothStep(0f, 1f, (c - 7f) / 9f);   // well away from anything laid out by hand, the wood closes in whatever the ground
+            var wood = d <= 0f ? .35f : d <= 12f ? Mathf.Max(.8f, deep) : d <= 24f ? Mathf.Max(.55f, Mathf.Max(ham, deep)) : Mathf.Max(ham, deep);
             return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * wood * edge;
         }
 
@@ -185,8 +186,8 @@ namespace EverythingWorld.World
         void GrowWood(LandContext ctx, MeshKit mk, MeshKit solid)
         {
             if (grow == null) return;
-            tk = new MeshKit(); tl = new MeshKit(); tm = new MeshKit(); var up = Vector3.up; var sw = System.Diagnostics.Stopwatch.StartNew();
-            int bigOaks = 0, cypress = 0, wading = 0, tupelos = 0, youngOaks = 0, palms = 0, fans = 0, ferns = 0, bushes = 0, canes = 0, irises = 0, knees = 0, logs = 0, jars = 0;
+            tk = new MeshKit(); tl = new MeshKit(); tm = new MeshKit(); tu = new MeshKit(); var up = Vector3.up; var sw = System.Diagnostics.Stopwatch.StartNew();
+            int myrtles = 0, bigOaks = 0, cypress = 0, wading = 0, tupelos = 0, youngOaks = 0, palms = 0, fans = 0, ferns = 0, bushes = 0, canes = 0, irises = 0, knees = 0, logs = 0, jars = 0;
             for (var i = 0; i < hidden.Count; i++)
             {
                 var way = faintWays[i]; var wayIn = way[Mathf.Max(0, way.Count - 6)];
@@ -199,13 +200,13 @@ namespace EverythingWorld.World
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += gc)
             {
                 float px = x + GR(0f, gc), pz = z + GR(0f, gc); var roll = GR(0f, 1f); var s = GR(1.25f, 1.8f);
-                if (roll > .6f || Thick(px, pz) < .6f || grow.Clear(px, pz) < 12f || Wet(px, pz) < 99f) continue;
+                if (roll > .85f || Thick(px, pz) < .6f || grow.Clear(px, pz) < 12f || Wet(px, pz) < 99f) continue;
                 if (!ctx.IsLand(px, pz, 20f) || GrowthField.Lean(ctx, px, pz, 4f) > 2.4f || NearBig(px, pz, 12f)) continue;
                 GrownOak(ctx, ctx.OnGround(px, pz), s, solid, 6, false); BigOne(px, pz, 2.6f); bigOaks++;
                 if (hamShots.Count < 2 && grow.Clear(px, pz) > 13f && (hamShots.Count == 0 || (hamShots[0] - new Vector3(px, hamShots[0].y, pz)).sqrMagnitude > 120f * 120f)) hamShots.Add(ctx.OnGround(px, pz));
             }
             // the trees
-            const float cell = 5.5f;
+            const float cell = 4.7f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += cell)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += cell)
             {
@@ -218,7 +219,7 @@ namespace EverythingWorld.World
                 if (inWater || d <= 12f)
                 {
                     var g = ctx.Ground(px, pz); var depth = inWater ? surface - g : 0f;
-                    if (depth > 1.1f || roll > th * (inWater ? 1.1f : .62f)) continue;
+                    if (depth > 1.1f || roll > th * (inWater ? 1.3f : .85f)) continue;
                     var p = new Vector3(px, g, pz); var wy = inWater ? surface : -999f;
                     if (WindMesh.Patch(px, pz, .02f, 62f) < .3f != stray > .85f) { Tupelo(ctx, p, s, pal, solid); tupelos++; }
                     else { GrownCypress(ctx, p, s, pal, wy, solid); cypress++; }
@@ -227,7 +228,7 @@ namespace EverythingWorld.World
                 }
                 else
                 {
-                    if (roll > th * 1.05f || GrowthField.Lean(ctx, px, pz, 1.5f) > 2.8f) continue;
+                    if (roll > th * 1.15f || GrowthField.Lean(ctx, px, pz, 1.5f) > 2.8f) continue;
                     var p = ctx.OnGround(px, pz); var kind = WindMesh.Pick(WindMesh.Patch(px, pz, .012f, 63f), 3); if (stray > .8f) kind = (kind + 1) % 3;
                     if (kind == 0) { Palm(p, s, solid); palms++; }
                     else if (kind == 1) { YoungOak(p, s, solid); youngOaks++; }
@@ -237,7 +238,7 @@ namespace EverythingWorld.World
                 }
             }
             // under them: palmetto, fern and beautyberry in the hammocks; cane, iris and knees at the water's edge
-            const float sc = 3.4f;
+            const float sc = 2.6f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += sc)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += sc)
             {
@@ -248,23 +249,24 @@ namespace EverythingWorld.World
                 if (d <= 5f)
                 {
                     var patch = WindMesh.Patch(px, pz, .03f, 64f);
-                    if (patch > .56f) { if (roll > .7f) continue; CaneClump(ctx, p, s); canes++; }
-                    else if (patch > .32f) { if (roll > .34f) continue; Iris(ctx, p, s); irises++; }
+                    if (patch > .45f) { if (roll > .9f) continue; CaneClump(ctx, p, s); canes++; }
+                    else if (patch > .25f) { if (roll > .5f) continue; Iris(ctx, p, s); irises++; }
                     else { if (roll > .2f) continue; for (var k = 0; k < 4; k++) { var q = ctx.OnGround(p.x + GR(-1f, 1f), p.z + GR(-1f, 1f)); tk.Cone(bark, q - up * .15f, GR(.14f, .24f), GR(.4f, 1f), 5); } knees++; }
                     continue;
                 }
-                if (d <= 12f) { if (roll > .16f) continue; Fan(ctx, p, s * .9f); fans++; continue; }   // sparse under the cypress, so the water shows
-                var c = grow.Clear(px, pz); var sort = WindMesh.Pick(WindMesh.Patch(px, pz, .05f, 65f), 4);
+                if (d <= 12f) { if (roll > .42f) continue; if (roll < .2f) { Fan(ctx, p, s * .9f); fans++; } else { Fern(ctx, p, s * 1.2f); ferns++; } continue; }   // sparse under the cypress, so the water shows
+                var c = grow.Clear(px, pz); var sort = WindMesh.Pick(WindMesh.Patch(px, pz, .05f, 65f), 4); var tall = GR(0f, 1f);
                 if (roll < .012f && c > 9f)
                 {
                     var dir = Quaternion.Euler(0, GR(0f, 360f), 0) * Vector3.forward; var len = GR(3.5f, 6f); var b = ctx.OnGround(p.x + dir.x * len, p.z + dir.z * len);
                     if (Mathf.Abs(b.y - p.y) < 1f) { var run = (b - p).normalized; tk.Prism(bark, p + up * .28f, run, .34f, len, 6, .8f); tl.Blob(mossM, p + run * len * .4f + up * .55f, new Vector3(.9f, .22f, .5f), grng, .3f); solid.Box(bark, (p + b) / 2f + up * .3f, new Vector3(.7f, .7f, len), Quaternion.LookRotation(run)); logs++; }
                     continue;
                 }
-                if (roll > (c < 9f ? .85f : .62f) * Mathf.Clamp01(th * 1.3f)) continue;
+                if (roll > (c < 9f ? .85f : .95f) * Mathf.Clamp01(th * 1.3f)) continue;
+                if (c > 6f && tall < .3f) { var hh = GR(1.9f, 3.2f) * s; tu.Prism(bark, p - up * .1f, up, .07f, hh * .6f, 4, .6f, 0f, false); tu.Blob(tall < .15f ? bushM : youngLeaf, p + up * hh * .62f, new Vector3(GR(1f, 1.6f), hh * .42f, GR(1f, 1.6f)), grng, .34f); myrtles++; continue; }   // wax myrtle: head-high, closes the view
                 if (sort <= 1) { Fan(ctx, p, s); fans++; }
                 else if (sort == 2) { Fern(ctx, p, s); ferns++; }
-                else { tl.Blob(bushM, p + up * .55f * s, new Vector3(.95f, .7f, .95f) * s, grng, .3f); for (var k = 0; k < 5; k++) tl.Box(berryM, p + up * .6f * s + Quaternion.Euler(GR(-70f, 10f), GR(0f, 360f), 0) * Vector3.forward * .9f * s, Vector3.one * .15f, Quaternion.Euler(30f, GR(0f, 90f), 20f)); bushes++; }
+                else { tu.Blob(bushM, p + up * .55f * s, new Vector3(.95f, .7f, .95f) * s, grng, .3f); for (var k = 0; k < 5; k++) tu.Box(berryM, p + up * .6f * s + Quaternion.Euler(GR(-70f, 10f), GR(0f, 360f), 0) * Vector3.forward * .9f * s, Vector3.one * .15f, Quaternion.Euler(30f, GR(0f, 90f), 20f)); bushes++; }
             }
             // jars of fireflies along the trace
             var glow = GlowM(Firefly, 2.4f);
@@ -284,9 +286,10 @@ namespace EverythingWorld.World
             var roadShots = 0;
             for (var i = 20; i + 8 < walkPoints.Count && roadShots < 4; i += 25) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w >= 900 || Thick(p.x + 9f, p.z) + Thick(p.x - 9f, p.z) + Thick(p.x, p.z + 9f) + Thick(p.x, p.z - 9f) < 2f) continue; Shot(ctx, "a road through the wood " + ++roadShots, p + up * 1.6f, q + up * 2f); i += 60; }
             foreach (var go in new[] { tk.Build("Bayou wood trunks", ctx.Root, false), tl.Build("Soft bayou wood leaves", ctx.Root, false), tm.Build("Soft bayou wood moss", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            var under = tu.Build("Soft bayou wood undergrowth", ctx.Root, false); if (under != null) under.AddComponent<CullFar>().far = 110f;   // the small plants only near you
             Debug.Log($"Southern Rock Bayou timing: growing and building the wood {sw.ElapsedMilliseconds} ms");
-            Debug.Log($"Southern Rock Bayou: the wood's meshes: {tk.VertexCount / 3 + tl.VertexCount / 3 + tm.VertexCount / 3} triangles in all, drawn out to {GrownFar:0} m");
-            Debug.Log($"Southern Rock Bayou grew {bigOaks} live oaks, {cypress} cypress and {tupelos} tupelo ({wading} standing in the water), {youngOaks} young oaks, {palms} cabbage palms; under them {fans} palmettos, {ferns} ferns, {bushes} beautyberries, {logs} fallen logs; at the water {canes} cane clumps, {irises} irises, {knees} knee clusters; {jars} firefly jars");
+            Debug.Log($"Southern Rock Bayou: the wood's meshes: {tk.VertexCount / 3 + tl.VertexCount / 3 + tm.VertexCount / 3} triangles of trees drawn out to {GrownFar:0} m, {tu.VertexCount / 3} of undergrowth drawn out to 110 m");
+            Debug.Log($"Southern Rock Bayou grew {bigOaks} live oaks, {cypress} cypress and {tupelos} tupelo ({wading} standing in the water), {youngOaks} young oaks, {palms} cabbage palms; under them {myrtles} wax myrtles, {fans} palmettos, {ferns} ferns, {bushes} beautyberries, {logs} fallen logs; at the water {canes} cane clumps, {irises} irises, {knees} knee clusters; {jars} firefly jars");
         }
 
         void MossStrand(Vector3 from, float len) => Grown.Strand(tm, mossM, from, len, GR(.1f, .17f), GR(0f, 6f));
@@ -399,7 +402,7 @@ namespace EverythingWorld.World
                 {
                     var d = (Quaternion.Euler(0, f * 51f + GR(-10f, 10f), 0) * Vector3.forward + up * GR(.5f, 1.5f)).normalized;
                     var tip = p + d * GR(1.1f, 1.7f) * s; var w = Vector3.Cross(d, up).normalized * .4f * s;
-                    tl.Tri(fanM, p + up * .1f, tip + w, tip - w, up); tl.Tri(fanM, p + up * .1f, tip - w, tip + w, Vector3.down);
+                    tu.Tri(fanM, p + up * .1f, tip + w, tip - w, up); tu.Tri(fanM, p + up * .1f, tip - w, tip + w, Vector3.down);
                 }
             }
         }
@@ -411,8 +414,8 @@ namespace EverythingWorld.World
             {
                 var d = Quaternion.Euler(0, f * 60f + GR(-15f, 15f), 0) * Vector3.forward; var len = GR(.8f, 1.3f) * s;
                 var mid = p + d * len * .55f + up * .55f * s; var tip = p + d * len + up * .2f * s; var w = Vector3.Cross(d, up) * .22f * s;
-                tl.Tri(fernM, p + up * .05f, mid + w, mid - w, up); tl.Tri(fernM, p + up * .05f, mid - w, mid + w, Vector3.down);
-                tl.Tri(fernM, mid + w, tip, mid - w, up); tl.Tri(fernM, mid - w, tip, mid + w, Vector3.down);
+                tu.Tri(fernM, p + up * .05f, mid + w, mid - w, up); tu.Tri(fernM, p + up * .05f, mid - w, mid + w, Vector3.down);
+                tu.Tri(fernM, mid + w, tip, mid - w, up); tu.Tri(fernM, mid - w, tip, mid + w, Vector3.down);
             }
         }
 
@@ -423,8 +426,8 @@ namespace EverythingWorld.World
             for (var k = 0; k < 8; k++)
             {
                 var p = ctx.OnGround(at.x + GR(-1.1f, 1.1f), at.z + GR(-1.1f, 1.1f)); var d = (up + new Vector3(GR(-.14f, .14f), 0, GR(-.14f, .14f))).normalized; var len = GR(2.6f, 4.3f) * s;
-                tl.Prism(caneM, p - up * .1f, d, .05f, len, 3, .4f, 0f, false);
-                for (var b = 0; b < 2; b++) { var o = p + d * len * GR(.55f, .95f); var bd = (Quaternion.Euler(0, GR(0f, 360f), 0) * Vector3.forward + up * .3f).normalized; var tip = o + bd * GR(.6f, 1f); var w = up * .07f; tl.Tri(caneM, o + w, o - w, tip, o + Vector3.Cross(bd, up)); tl.Tri(caneM, o - w, o + w, tip, o - Vector3.Cross(bd, up)); }
+                tu.Prism(caneM, p - up * .1f, d, .05f, len, 3, .4f, 0f, false);
+                for (var b = 0; b < 2; b++) { var o = p + d * len * GR(.55f, .95f); var bd = (Quaternion.Euler(0, GR(0f, 360f), 0) * Vector3.forward + up * .3f).normalized; var tip = o + bd * GR(.6f, 1f); var w = up * .07f; tu.Tri(caneM, o + w, o - w, tip, o + Vector3.Cross(bd, up)); tu.Tri(caneM, o - w, o + w, tip, o - Vector3.Cross(bd, up)); }
             }
         }
 
@@ -435,8 +438,8 @@ namespace EverythingWorld.World
             for (var k = 0; k < 3; k++)
             {
                 var p = ctx.OnGround(at.x + GR(-.7f, .7f), at.z + GR(-.7f, .7f));
-                for (var f = 0; f < 4; f++) { var d = (up + Quaternion.Euler(0, f * 90f + GR(-30f, 30f), 0) * Vector3.forward * .35f).normalized; var tip = p + d * GR(.6f, .95f) * s; var w = Vector3.Cross(d, Vector3.right).normalized * .07f; tl.Tri(irisLeaf, p + w, p - w, tip, p + Vector3.forward); tl.Tri(irisLeaf, p - w, p + w, tip, p - Vector3.forward); }
-                tl.Prism(irisLeaf, p, up, .02f, .85f * s, 3, 1f, 0f, false); tl.Box(irisM, p + up * .9f * s, new Vector3(.2f, .14f, .2f), Quaternion.Euler(20f, GR(0f, 90f), 20f));
+                for (var f = 0; f < 4; f++) { var d = (up + Quaternion.Euler(0, f * 90f + GR(-30f, 30f), 0) * Vector3.forward * .35f).normalized; var tip = p + d * GR(.6f, .95f) * s; var w = Vector3.Cross(d, Vector3.right).normalized * .07f; tu.Tri(irisLeaf, p + w, p - w, tip, p + Vector3.forward); tu.Tri(irisLeaf, p - w, p + w, tip, p - Vector3.forward); }
+                tu.Prism(irisLeaf, p, up, .02f, .85f * s, 3, 1f, 0f, false); tu.Box(irisM, p + up * .9f * s, new Vector3(.2f, .14f, .2f), Quaternion.Euler(20f, GR(0f, 90f), 20f));
             }
         }
 
