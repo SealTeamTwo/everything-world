@@ -20,6 +20,7 @@ namespace EverythingWorld.World
         public Material bridgeGlow;
         public List<Vector3> chimneys = new List<Vector3>(), fires = new List<Vector3>(), shafts = new List<Vector3>();
         public int giants;
+        public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere; Camera viewCam;
 
         CloudLayer clouds; ParticleSystem steam, mist, smoke, flame, stars, seeds; Material shaftM;
         readonly List<(MeshRenderer r, Vector3 foot, Vector3 top)> shaftParts = new List<(MeshRenderer, Vector3, Vector3)>(); MaterialPropertyBlock shaftBlock;
@@ -159,6 +160,12 @@ namespace EverythingWorld.World
         {
             var dt = Time.deltaTime; var t = Time.time; var now = SharedChance.Now;
             var here = SkyDirector.Instance != null && SkyDirector.Instance.CurrentLand == Land;
+            // shut in by the wood, less of the far world is drawn
+            if (viewCam == null) viewCam = Camera.main;
+            var wantView = here && enclosed != null && viewCam != null ? Mathf.Lerp(1f, .5f, enclosed(viewCam.transform.position)) : 1f;
+            viewScale = Mathf.MoveTowards(viewScale, wantView, dt * .2f);
+            if (here) LandCuller.ViewScale = viewScale; else if (wasHere) LandCuller.ViewScale = 1f;
+            wasHere = here;
             var d = MusicDirector.Instance; var playing = d != null && d.CurrentSlot.IsValid;
             var energy = SurpriseDirector.Energy;
             var id = MusicDirector.ForcedTrackId ?? (playing ? d.CurrentSlot.track.id : null);

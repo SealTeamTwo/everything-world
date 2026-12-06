@@ -127,7 +127,7 @@ namespace EverythingWorld.World
         {
             MakeMaterials();
             halos = new GlowHalos(); soft = new MeshKit();
-            pathCells.Clear(); walkPoints.Clear(); facing.Clear(); noGrass.Clear();
+            pathCells.Clear(); walkPoints.Clear(); facing.Clear(); noGrass.Clear(); keepClear.Clear(); scrap = new MeshKit();
             center = ctx.Plaza;
             life = new GameObject("Folk life").AddComponent<FolkLife>();
             life.transform.SetParent(ctx.Root, false);
@@ -138,7 +138,8 @@ namespace EverythingWorld.World
             Trails(ctx, mk, solid);
             Village(ctx, mk, solid);
             WoodsPlaces(ctx, mk, solid);   // after everything that was here, before the trees are scattered
-            Woods(ctx, mk, solid);
+            growing = true; Woods(ctx, mk, solid); growing = false;   // the old scattered pines and oaks give way to the grown wood (FolkGrowth)
+            GrowWays(ctx, mk, solid); GrowWood(ctx, mk, solid);
             mk.Build("Folk Woods", ctx.Root, false);
             soft.Build("Soft folk woods crowns and reeds", ctx.Root, false);   // "Soft…": walked through, so the land audit skips it
             solid.BuildCollider("Folk Woods walls", ctx.Root);
@@ -222,19 +223,21 @@ namespace EverythingWorld.World
 
         void Pine(LandContext ctx, MeshKit mk, Vector3 at, float s)
         {
-            var up = Vector3.up; var h = 12f * s; Rooted(at);
+            var up = Vector3.up; var h = 12f * s; var soft = this.soft;
+            if (growing) { mk = scrap; soft = scrap; } else Rooted(at);
             mk.Prism(bark, at - up * .3f, up, .4f * s, h * .35f, 7);
             for (var k = 0; k < 4; k++) soft.Cone(pineM, at + up * (h * (.2f + k * .18f)), (3f - k * .65f) * s, h * .35f, 8, ctx.Range(0, 60f));
-            ArtistBits.PostCollider(ctx.Root, at, h * .5f, .45f * s);
+            if (!growing) ArtistBits.PostCollider(ctx.Root, at, h * .5f, .45f * s);
         }
 
         void Oak(LandContext ctx, MeshKit mk, Vector3 at, float s)
         {
-            var up = Vector3.up; var h = 5f * s; Rooted(at);
+            var up = Vector3.up; var h = 5f * s; var soft = this.soft;
+            if (growing) { mk = scrap; soft = scrap; } else Rooted(at);
             mk.Prism(bark, at - up * .3f, up, .55f * s, h, 8, .7f);
             for (var k = 0; k < 5; k++) { var d = Quaternion.Euler(0, k * 72f + ctx.Range(-20f, 20f), 0) * Vector3.forward; soft.Blob(leaf, at + up * (h + 1f * s) + d * 2.2f * s, new Vector3(2.4f, 1.8f, 2.4f) * s, ctx.Rng, .3f); }
             soft.Blob(leaf, at + up * (h + 2.4f * s), new Vector3(3f, 2f, 3f) * s, ctx.Rng, .3f);
-            ArtistBits.PostCollider(ctx.Root, at, h, .55f * s);
+            if (!growing) ArtistBits.PostCollider(ctx.Root, at, h, .55f * s);
         }
 
         // ---------------------------------------------------------------- the Great Tree
@@ -463,7 +466,7 @@ namespace EverythingWorld.World
                 else if (roll < .12f && life.shafts.Count < 26 && NearPath(px, pz, 30f)) { life.shafts.Add(p); if (life.shafts.Count == 1) { var mark = new GameObject("Shot: a sun shaft").transform; mark.SetParent(ctx.Root, false); var cam = p; for (var k = 0; k < 8; k++) { var q = ctx.OnGround(px + Mathf.Cos(k * .785f) * 18f, pz + Mathf.Sin(k * .785f) * 18f); if (ctx.IsLand(q.x, q.z, 2f) && (cam == p || q.y > cam.y)) cam = q; } mark.SetPositionAndRotation(cam, Quaternion.LookRotation(new Vector3(p.x - cam.x, 0, p.z - cam.z).normalized + Vector3.up * .2f)); } }
                 else if (roll < .55f) { Pine(ctx, mk, p, ctx.Range(.9f, 1.5f)); pines++; }
                 else if (roll < .8f) { Oak(ctx, mk, p, ctx.Range(.9f, 1.4f)); oaks++; }
-                else if (roll < .86f) { mk.Blob(stone, p + Vector3.up * .6f, new Vector3(ctx.Range(1f, 2.4f), ctx.Range(.7f, 1.4f), ctx.Range(1f, 2f)), ctx.Rng, .35f); soft.Blob(S(new Color(.35f, .5f, .25f), Surface.Foliage), p + Vector3.up * 1.3f, new Vector3(1.2f, .25f, 1f), ctx.Rng, .3f); Rooted(p); solid.Box(stone, p + Vector3.up * .6f, new Vector3(3f, 1.4f, 2.6f), Quaternion.identity); rocks++; }
+                else if (roll < .86f) { mk.Blob(stone, p + Vector3.up * .6f, new Vector3(ctx.Range(1f, 2.4f), ctx.Range(.7f, 1.4f), ctx.Range(1f, 2f)), ctx.Rng, .35f); soft.Blob(S(new Color(.35f, .5f, .25f), Surface.Foliage), p + Vector3.up * 1.3f, new Vector3(1.2f, .25f, 1f), ctx.Rng, .3f); Rooted(p); Keep(p, 2.4f); solid.Box(stone, p + Vector3.up * .6f, new Vector3(3f, 1.4f, 2.6f), Quaternion.identity); rocks++; }
                 else continue;
             }
             Debug.Log($"The Folk Woods: {life.giants} giant sequoias, {life.shafts.Count} sun shafts, lake {(hasLake ? lakeR.ToString("0") + " m" : "none")}, {pines} pines, {oaks} oaks, {cabins} cabins, {fires} campfires, {rocks} boulders");
@@ -474,7 +477,7 @@ namespace EverythingWorld.World
         void Giants(LandContext ctx, MeshKit mk, MeshKit solid)
         {
             var up = Vector3.up; var redBark = S(new Color(.58f, .3f, .2f), Surface.Bark); var crown = S(new Color(.2f, .38f, .26f), Surface.Foliage);
-            var placed = new List<Vector3>();
+            var placed = new List<Vector3>(); giantAt.Clear();
             for (var tries = 0; tries < 900 && placed.Count < 11; tries++)
             {
                 var px = ctx.Range(ctx.MinX, ctx.MaxX); var pz = ctx.Range(ctx.MinZ, ctx.MaxZ);
@@ -482,7 +485,7 @@ namespace EverythingWorld.World
                 var ok = Vector2.Distance(new Vector2(px, pz), new Vector2(center.x, center.z)) > 45f;
                 foreach (var o in placed) if ((new Vector2(o.x, o.z) - new Vector2(px, pz)).sqrMagnitude < 55f * 55f) ok = false;
                 if (!ok) continue;
-                var at = ctx.OnGround(px, pz); placed.Add(at); var s = ctx.Range(.85f, 1.15f); var h = 46f * s; var r = 2.4f * s;
+                var at = ctx.OnGround(px, pz); placed.Add(at); giantAt.Add(at); var s = ctx.Range(.85f, 1.15f); var h = 46f * s; var r = 2.4f * s;
                 for (var k = 0; k < 6; k++) { var d = Quaternion.Euler(0, k * 60f + 15f, 0) * Vector3.forward; mk.Prism(redBark, at + d * r * .8f - up * .5f, (d * .5f + up).normalized, r * .55f, 4f * s, 6, .2f); solid.Prism(redBark, at + d * r * .8f - up * .5f, (d * .5f + up).normalized, r * .55f, 4f * s, 6, .2f); }
                 mk.Prism(redBark, at - up * .5f, up, r, h, 10, .35f);
                 for (var k = 0; k < 6; k++) { var d = Quaternion.Euler(0, k * 67f, 0) * Vector3.forward; mk.Prism(redBark, at + up * (h * .55f + k * 2.2f), (d + up * .3f).normalized, .35f * s, 5f * s, 5, .3f); }
@@ -651,8 +654,9 @@ namespace EverythingWorld.World
                 var bare = Mathf.PerlinNoise(px * .045f + 41f, pz * .045f + 17f);        // bare mossy ground between patches
                 var tone = Mathf.PerlinNoise(px * .02f + 77f, pz * .02f + 13f);          // the patch's shade
                 var drift = Mathf.PerlinNoise(px * .06f + 9f, pz * .06f + 61f);          // flower drifts
-                var nearTree = NearTree(px, pz);
+                var deep = Thick(px, pz) > .45f; var nearTree = NearTree(px, pz) || (deep && r1 < .3f);
                 if (bare < .3f && !nearTree) continue;
+                if (deep && !nearTree && r2 < .4f) continue;   // under the trees the floor is half leaf litter
                 var key = (Mathf.FloorToInt(px / 70f), Mathf.FloorToInt(pz / 70f));
                 if (!meshes.TryGetValue(key, out var wm)) meshes[key] = wm = new WindMesh();
                 var at = new Vector3(px, ctx.Ground(px, pz) - .04f, pz);
