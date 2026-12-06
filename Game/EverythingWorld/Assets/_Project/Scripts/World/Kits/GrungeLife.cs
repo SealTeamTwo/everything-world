@@ -133,12 +133,15 @@ namespace EverythingWorld.World
             pour = Mathf.MoveTowards(pour, on ? 1f : 0f, dt / 8f); return pour;
         }
 
+        public List<(Material m, Color c)> amber = new List<(Material, Color)>();
         public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere; Camera viewCam;
 
         void Update()
         {
             var dt = Time.deltaTime; var t = Time.time;
             var here = SkyDirector.Instance != null && SkyDirector.Instance.CurrentLand == Land;
+            // the amber swells with the music, each shade a little out of step
+            for (var i = 0; i < amber.Count; i++) if (amber[i].m != null) amber[i].m.SetColor("_EmissionColor", amber[i].c * (.6f + Mathf.Clamp01(SurpriseDirector.Energy) * .6f + Mathf.Sin(t * .8f + i * 1.3f) * .12f));
             // shut in by the wood, less of the far world is drawn
             if (viewCam == null) viewCam = Camera.main;
             var wantView = here && enclosed != null && viewCam != null ? Mathf.Lerp(1f, .42f, enclosed(viewCam.transform.position)) : 1f;

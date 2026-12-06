@@ -124,6 +124,7 @@ namespace EverythingWorld.World
                 var pts = Trail(ctx, mk, way, 2000 + hidden.Count, faintM, .8f); if (pts == null) continue;
                 hidden.Add(p); faintWays.Add(pts);
             }
+            AmberWays(ctx, Cost, cands);
             // the field of clear ground: roads, trails, places, clearings, the river, whatever the old forest left lying
             foreach (var (p, w) in walkPoints)
             {
@@ -142,6 +143,7 @@ namespace EverythingWorld.World
                 for (var t = 0f; t <= 1f; t += .06f) { var q = Vector2.Lerp(c2, lip2, t); field.Stamp(q.x, q.y, 9f); }   // the falls stay in view from where you arrive
             }
             foreach (var h in hidden) field.Stamp(h.x, h.z, 6f);
+            if (hasAmber) { field.Stamp(amberSource.x, amberSource.z, 8f); field.Stamp(amberPool.x, amberPool.z, 12.5f); }
             grow = field; life.enclosed = p => GrowthField.Enclosed(Thick, p);
             Debug.Log($"The Grunge Rainwood: the Back Trail has {backTrails.Count} stretches ({laid:0} m), {hidden.Count} hidden places in the old growth");
         }
@@ -160,6 +162,7 @@ namespace EverythingWorld.World
             if (grow == null) return;
             tk = new MeshKit(); tl = new MeshKit(); var up = Vector3.up;
             int firs = 0, hemlocks = 0, cedars = 0, greatFirs = 0, alders = 0, maples = 0, snags = 0, nurse = 0, vines = 0, salal = 0, arches = 0, stumps = 0;
+            AmberPlaces(ctx, mk, solid);
             // where a trail runs through deep wood, a fallen giant leans across it
             var archAt = new List<Vector3>();
             foreach (var pts in backTrails)
@@ -186,8 +189,8 @@ namespace EverythingWorld.World
                 var old = Old(px, pz); if (old < .45f || roll > old * .8f || Thick(px, pz) < .5f) continue;
                 if (!ctx.IsLand(px, pz, 25f) || GrowthField.Lean(ctx, px, pz, 3f) > 2.4f || NearBig(px, pz, 6f)) continue;
                 var p = ctx.OnGround(px, pz);
-                if (kind < .56f) { Cedar(p, .9f + size * .22f, cedars, solid); BigOne(px, pz, 2.4f); cedars++; if (shown < 2 && cedars % 9 == 4) { shown++; Shot(ctx, "under the old cedars " + shown, ctx.OnGround(px + 9f, pz + 4f) + up * 1.6f, p + up * 10f); } }
-                else if (kind < .76f) { Fir(p, 1.55f + size * .3f, greatFirs, solid); BigOne(px, pz, 1.6f); greatFirs++; }
+                if (kind < .56f) { Cedar(p, .9f + size * .22f, cedars, solid); BigOne(px, pz, 2.4f); cedars++; if (cedars % 5 != 0) Seam(ctx, p, 1.35f * (.9f + size * .22f), GR(5f, 10f), Vein(px, pz)); if (shown < 2 && cedars % 9 == 4) { shown++; Shot(ctx, "under the old cedars " + shown, ctx.OnGround(px + 9f, pz + 4f) + up * 1.6f, p + up * 10f); } }
+                else if (kind < .76f) { Fir(p, 1.55f + size * .3f, greatFirs, solid); BigOne(px, pz, 1.6f); greatFirs++; if (greatFirs % 2 == 0) Seam(ctx, p, .3f * (1.55f + size * .3f) + .08f, GR(4f, 8f), Vein(px, pz)); }
                 else if (GrowthField.Lean(ctx, px, pz, 10f) < 3.4f) { Fallen(ctx, solid, p, GR(0f, 180f), GR(18f, 26f), GR(.95f, 1.3f)); nurse++; }
             }
             // the trees
@@ -209,7 +212,7 @@ namespace EverythingWorld.World
                 }
                 if (kind > .965f) { Snag(mk, p, solid, snags++); continue; }
                 var stand = WindMesh.Patch(px, pz, .015f, 44f); var old = Old(px, pz);
-                if (stand < .56f) { Fir(p, .8f + size * .42f + old * .25f, tone, solid); firs++; }
+                if (stand < .56f) { Fir(p, .8f + size * .42f + old * .25f, tone, solid); firs++; if (old > .25f && kind < .16f) Seam(ctx, p, .3f * (.8f + size * .42f + old * .25f) + .08f, GR(2.5f, 5f), Vein(px, pz)); }
                 else { Hemlock(p, .85f + size * .5f + old * .2f, tone, solid); hemlocks++; }
             }
             // the understorey: vine maple and salal, most where the light gets in
@@ -252,6 +255,8 @@ namespace EverythingWorld.World
             for (var i = 40; i + 8 < walkPoints.Count && roadShots < 3; i += 170) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w < 2 || w >= 400) continue; roadShots++; Shot(ctx, "the road through the wood " + roadShots, p + up * 1.65f, q + up * 3f); }
             // the wood is its own set of meshes, drawn only out to GrownFar: beyond that it is behind nearer trees and the mist
             foreach (var go in new[] { tk.Build("Rainwood trunks", ctx.Root, false), tl.Build("Rainwood boughs", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            am.Build("Rainwood amber", ctx.Root, false);
+            Debug.Log($"The Grunge Rainwood: the amber {(hasAmber ? "runs " + amberRun.Count * 2 + " m from the Heartwood to the Amber Pool" : "found no way to run")}, {seams} old trees weep it");
             Debug.Log($"The Grunge Rainwood: the wood's meshes: {tk.VertexCount / 3 + tl.VertexCount / 3} triangles in all, drawn out to {GrownFar:0} m");
             Debug.Log($"The Grunge Rainwood grew {firs} firs, {hemlocks} hemlocks, {cedars} giant cedars, {greatFirs} great firs, {alders} alders, {maples} maples, {snags} snags, {nurse} nurse logs, {vines} vine maples, {salal} salal, {arches} fallen giants over the trail, {stumps} foxfire stumps");
         }

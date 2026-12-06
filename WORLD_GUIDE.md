@@ -373,6 +373,8 @@ The roadside benches in the forest can be sat on.
 - **The Back Trail:** narrow needle paths joining the outer clearings and places to one another, so the logging roads are no longer dead ends. Foxfire glows blue-green on old stumps along it, and in three places it passes under a fallen giant caught in the fork of a great fir.
 - **Three hidden places** deep in the old growth, each down a faint way marked by glowing branches: **the Hollow Cedar**, the biggest tree in the wood, with a cleft to walk in by and a lantern and a stool inside; **the Nurse Log**, a colossal fallen cedar lit all down its side by foxfire, with a sawn round to sit on; and **the Old Ones**, seven giants in a ring with one shaft of pale gold light coming down onto a log seat.
 
+**The Amber:** the land's contrast, bright and warm against the cold dim wood: the sweetness under the sludge. The old trees weep glowing resin in seams down their trunks, with a small pool at each foot, and every part of the wood weeps its own shade, from deep red through orange to yellow. It rises at **the Heartwood**, a great wounded cedar bleeding red into a pool, with a log to sit on before it. From there it runs as a slow stream you can walk on, across the forest floor and the roads, warming from red to orange to gold. It gathers in **the Amber Pool** beside a road, where five tall blocks of amber stand round the gold, each with something from another time caught inside: a guitar, a cassette, a flannel shirt, a pair of boots, a television still on. All of it swells with the music.
+
 Shut in by the wood, the game draws less of the far world.
 
 ### The Post-Punk Docklands
