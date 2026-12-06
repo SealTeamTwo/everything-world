@@ -337,7 +337,7 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
                 var o = Quaternion.Euler(0, yaw + k * 60f + GR(-12f, 12f), 0) * Vector3.forward; var sd = Vector3.Cross(up, o); var reach = r0 * GR(2.1f, 2.9f);
                 Vector3 g = p + o * reach - up * .6f, l = p + o * r0 * .9f + sd * r0 * .5f - up * .6f, r = p + o * r0 * .9f - sd * r0 * .5f - up * .6f, t = p + o * r0 * .95f + up * r0 * GR(2.4f, 3.4f);
                 tk.Tri(cedarBark, g, l, t, p + up); tk.Tri(cedarBark, g, r, t, p + up);
-                if (k % 2 == 0) Grown.Pad(tl, mossBright, Vector3.Lerp(g, t, .35f) + up * .12f, new Vector3(r0 * .34f, .1f, r0 * .7f), YawOf(o), 38f);
+                if (k % 2 == 0) tl.Blob(mossBright, Vector3.Lerp(g, t, .3f) + up * .05f, new Vector3(r0 * .4f, r0 * .22f, r0 * .5f), grng, .3f);
             }
             if (solid != null) solid.Box(cedarBark, p + up * 1.5f, new Vector3(r0 * 2.2f, 3.4f, r0 * 2.2f), Quaternion.Euler(0, yaw, 0));
             const int tiers = 6; var top = p + up * h * .84f + drift * 2f;
@@ -415,18 +415,17 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
             if (glow) { var o = Quaternion.Euler(0, a0 + 35f, 0) * Vector3.forward; halos.Add(p + up * 1.7f + o * (r0 + .8f), 1.1f, Fox, .6f); }
         }
 
-        /// Vine maple: a few thin arching stems carrying flat layers of bright leaves.
+        /// Vine maple: a few pale arching stems you can see, each carrying a rounded clump of bright leaves, with
+        /// a low clump at the foot so it stands on the ground.
         void VineMaple(Vector3 p, float s, int tone)
         {
             var up = Vector3.up; var yaw = GR(0f, 360f);
+            tl.Blob(vineM[tone % vineM.Length], p + up * .35f * s, new Vector3(.75f, .45f, .75f) * s, grng, .34f);
             for (var k = 0; k < 3; k++)
             {
-                var o = Quaternion.Euler(0, yaw + k * 120f + GR(-25f, 25f), 0) * Vector3.forward; var d = (up + o * GR(.4f, .85f)).normalized; var len = GR(1.7f, 3f) * s;
-                tk.Prism(mapleBark, p - up * .1f, d, .04f, len, 3, .5f, 0f, false);
-                var m = vineM[(tone + k) % vineM.Length]; var tip = p + d * len;
-                Grown.Pad(tl, m, tip, new Vector3(GR(.5f, .75f), .12f, GR(.4f, .6f)) * s, GR(0f, 180f), GR(-26f, 26f), GR(-26f, 26f));
-                if (k < 2) Grown.Pad(tl, m, p + d * len * .6f + o * .3f, new Vector3(GR(.4f, .6f), .1f, GR(.35f, .5f)) * s, GR(0f, 180f), GR(-26f, 26f), GR(-26f, 26f));
-                Grown.Pad(tl, m, p + d * len * .82f - o * .25f + Vector3.up * .15f, new Vector3(GR(.35f, .55f), .1f, GR(.3f, .45f)) * s, GR(0f, 180f), GR(-26f, 26f), GR(-26f, 26f));
+                var o = Quaternion.Euler(0, yaw + k * 120f + GR(-25f, 25f), 0) * Vector3.forward; var d = (up + o * GR(.35f, .7f)).normalized; var len = GR(1.3f, 2.3f) * s;
+                tk.Prism(alderBark, p - up * .1f, d, .075f, len, 4, .5f, 0f, false);
+                tl.Blob(vineM[(tone + k) % vineM.Length], p + d * (len + .2f * s), new Vector3(GR(.6f, .85f), GR(.38f, .5f), GR(.6f, .85f)) * s, grng, .34f);
             }
         }
 
