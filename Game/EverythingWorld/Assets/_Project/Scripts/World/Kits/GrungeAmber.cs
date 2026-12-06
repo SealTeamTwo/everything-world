@@ -126,7 +126,16 @@ namespace EverythingWorld.World
             {
                 var from = k * per; if (from >= pts.Count - 1) break; var to = Mathf.Min(pts.Count - 1, from + per);
                 var seg = pts.GetRange(from, to - from + 1); if (seg.Count < 2) continue;
-                Strip(am, seg, amberM[k], 1.35f, .075f, ctx); Strip(am, seg, amberM[Mathf.Min(4, k + 1)], .4f, .1f, ctx);
+                Strip(am, seg, amberM[k], 1.35f, .075f, ctx);
+            }
+            // brighter threads in the run: thin, wandering from side to side, breaking off and starting again
+            var thread = new List<Vector3>(); var wob = GR(0f, 6f);
+            for (var i = 1; i < pts.Count - 1; i++)
+            {
+                var d0 = pts[i + 1] - pts[i - 1]; d0.y = 0; d0.Normalize(); var s0 = Vector3.Cross(up, d0);
+                var gap = Mathf.Sin(i * .23f + wob) > .55f;
+                if (!gap) { var q = pts[i] + s0 * Mathf.Sin(i * .37f + wob) * .38f; thread.Add(ctx.OnGround(q.x, q.z)); }
+                if ((gap || i == pts.Count - 2) && thread.Count > 0) { if (thread.Count >= 3) Strip(am, thread, amberM[Mathf.Min(4, (i - thread.Count / 2) * parts / pts.Count + 1)], .16f + (i % 3) * .04f, .1f, ctx); thread = new List<Vector3>(); }
             }
             for (var i = 3; i < pts.Count - 2; i += 4)
             {
@@ -150,7 +159,7 @@ namespace EverythingWorld.World
                 // it gathers at the foot in a pool with an uneven edge, held in by roots and stones
                 var pool = ctx.OnGround(c.x + face.x * (r0 * 1.72f + 2.5f), c.z + face.z * (r0 * 1.72f + 2.5f));
                 Puddle(ctx, amberM[0], pool, 3.1f, .06f, 22); Puddle(ctx, amberM[1], pool - face * .5f, 1.5f, .1f, 12);
-                foreach (var e in new[] { -1f, 1f }) { var o = (face * .8f + sd * e).normalized; tk.Prism(cedarBark, c + o * r0 * 1.3f + up * .5f, o * 4.6f - up * .9f, .34f, 4.8f, 6, .35f); }
+                foreach (var e in new[] { -1f, 1f }) { var o = (face * .8f + sd * e).normalized; var r1 = c + o * r0 * 1.3f + up * .7f; var r2 = ctx.OnGround(c.x + o.x * (r0 * 1.3f + 4.2f), c.z + o.z * (r0 * 1.3f + 4.2f)) - up * .35f; tk.Prism(cedarBark, r1, r2 - r1, .34f, Vector3.Distance(r1, r2), 6, .3f); }
                 for (var k = 0; k < 15; k++)
                 {
                     var o = Quaternion.Euler(0, k * 24f + 8f, 0) * Vector3.forward; if (Vector3.Dot(o, face) > .86f || Vector3.Dot(o, face) < -.72f) continue;
