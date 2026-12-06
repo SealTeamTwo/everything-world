@@ -65,7 +65,7 @@ namespace EverythingWorld.World
             var c = grow.Clear(x, z); if (c < 1.6f) return 0f;
             if (InSwamp(x, z, 5f)) return 0f;
             var d = Wet(x, z); var ham = Mathf.SmoothStep(0f, 1f, (Hammock(x, z) - HammockFrom) / .08f);
-            var deep = Mathf.SmoothStep(0f, 1f, (c - 7f) / 9f);   // well away from anything laid out by hand, the wood closes in whatever the ground
+            var deep = Mathf.SmoothStep(0f, 1f, (c - 3.5f) / 7f);   // well away from anything laid out by hand, the wood closes in whatever the ground
             var wood = d <= 0f ? .35f : d <= 12f ? Mathf.Max(.8f, deep) : d <= 24f ? Mathf.Max(.55f, Mathf.Max(ham, deep)) : Mathf.Max(ham, deep);
             return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * wood * edge;
         }
