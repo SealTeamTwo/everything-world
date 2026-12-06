@@ -50,7 +50,7 @@ namespace EverythingWorld.World
             if (grow == null) return 0f;
             var edge = grow.Border(x, z); if (edge <= 0f) return 0f;
             var c = grow.Clear(x, z); if (c < 1.6f) return 0f;
-            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * Mathf.SmoothStep(0f, 1f, (Forest(x, z) - ForestFrom) / .08f) * edge;
+            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * Mathf.Max(Mathf.SmoothStep(0f, 1f, (Forest(x, z) - ForestFrom) / .08f), Mathf.SmoothStep(0f, 1f, (c - 6f) / 9f)) * edge;   // well away from anything laid out by hand the forest takes the desert too
         }
 
         void GrowthMaterials()
@@ -188,7 +188,7 @@ namespace EverythingWorld.World
                 Elder(ctx.OnGround(px, pz), GR(.85f, 1.2f), WindMesh.Pick(WindMesh.Patch(px, pz, .006f, 81f), Rainbow.Length), solid); BigOne(px, pz, 3.2f); elders++;
             }
             // the mushrooms
-            const float cell = 5f;
+            const float cell = 4f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += cell)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += cell)
             {
@@ -205,13 +205,14 @@ namespace EverythingWorld.World
                 else { Parasol(p, s, pal, tone, solid); parasols++; }
             }
             // under them: clumps of little ones, puffballs, coral fungus
-            const float sc = 3.4f;
+            var real = (tk, tc, tg); var tu = new MeshKit(); tk = tu; tc = tu; tg = tu;   // the small plants are their own mesh, drawn only near you
+            const float sc = 2.6f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += sc)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += sc)
             {
                 float px = x + GR(0f, sc), pz = z + GR(0f, sc); var roll = GR(0f, 1f); var s = GR(.8f, 1.4f);
                 var th = Thick(px, pz); if (th < .05f) continue;
-                var c = grow.Clear(px, pz); var want = c < 9f ? .45f : .3f; if (roll > want) continue;
+                var c = grow.Clear(px, pz); var want = c < 9f ? .55f : .45f; if (roll > want) continue;
                 if (!ctx.IsLand(px, pz, 6f) || InNoGrass(px, pz, .5f) || NearBig(px, pz, .6f)) continue;
                 var p = ctx.OnGround(px, pz); var pal = WindMesh.Pick(WindMesh.Patch(px, pz, .006f, 81f), Rainbow.Length); var sort = WindMesh.Pick(WindMesh.Patch(px, pz, .05f, 85f), 3);
                 if (sort == 0)
@@ -231,13 +232,14 @@ namespace EverythingWorld.World
                     corals++;
                 }
             }
+            (tk, tc, tg) = real;
             // the open desert's own: silver sage, ocotillo, barrel cactus, in patches
-            const float dc = 7f; var c2 = new Vector2(center.x, center.z);
+            const float dc = 4.2f; var c2 = new Vector2(center.x, center.z);
             for (var x = ctx.MinX; x < ctx.MaxX; x += dc)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += dc)
             {
                 float px = x + GR(0f, dc), pz = z + GR(0f, dc); var roll = GR(0f, 1f); var sort = GR(0f, 1f); var s = GR(.8f, 1.3f);
-                if (roll > .6f || Forest(px, pz) > ForestFrom - .01f || WindMesh.Patch(px, pz, .02f, 86f) < .5f || grow.Clear(px, pz) < 2.5f || grow.Border(px, pz) <= 0f) continue;
+                if (roll > Mathf.Lerp(.35f, .9f, Mathf.Clamp01((grow.Clear(px, pz) - 3f) / 9f)) || Forest(px, pz) > ForestFrom - .01f || Thick(px, pz) > .35f || WindMesh.Patch(px, pz, .02f, 86f) < .22f || grow.Clear(px, pz) < 2.5f || grow.Border(px, pz) <= 0f) continue;
                 if (!ctx.IsLand(px, pz, 6f) || InNoGrass(px, pz, 1f) || InFootprint(ctx, px, pz, 2f) || Vector2.Distance(new Vector2(px, pz), c2) < 30f || GrowthField.Lean(ctx, px, pz, 1.5f) > 2.4f) continue;
                 var p = ctx.OnGround(px, pz);
                 if (sort < .5f)
@@ -280,6 +282,8 @@ namespace EverythingWorld.World
             for (var i = 20; i + 8 < walkPoints.Count && roadShots < 4; i += 25) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w >= 900 || Thick(p.x + 9f, p.z) + Thick(p.x - 9f, p.z) + Thick(p.x, p.z + 9f) + Thick(p.x, p.z - 9f) < 2.2f) continue; roadShots++; i += 200; Shot(ctx, "a road through the mushroom forest " + roadShots, p + up * 1.65f, q + up * 3.4f); }
             // the forest is its own set of meshes, drawn only out to GrownFar
             foreach (var go in new[] { tk.Build("Wilds forest stalks", ctx.Root, false), tc.Build("Soft wilds forest caps", ctx.Root, false), tg.Build("Soft wilds forest glow", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            var under = tu.Build("Soft wilds forest undergrowth", ctx.Root, false); if (under != null) under.AddComponent<CullFar>().far = 110f;
+            Debug.Log($"Soft wilds forest undergrowth: {tu.VertexCount / 3} triangles, drawn out to 110 m");
             Debug.Log($"The Psychedelic Wilds timing: growing and building the forest {sw.ElapsedMilliseconds} ms");
             Debug.Log($"The Psychedelic Wilds: the forest's meshes: {tk.VertexCount / 3 + tc.VertexCount / 3 + tg.VertexCount / 3} triangles in all, drawn out to {GrownFar:0} m");
             Debug.Log($"The Psychedelic Wilds grew {elders} elders, {toads} toadstools, {spires} spires, {shelves} shelf mushrooms, {parasols} parasols, {little} clumps of little ones, {puffs} puffballs, {corals} corals; in the desert {sage} sage, {ocotillos} ocotillos, {barrels} barrel cacti; {lanterns} lantern puffballs on the trail");

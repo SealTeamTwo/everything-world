@@ -49,7 +49,7 @@ namespace EverythingWorld.World
             if (grow == null) return 0f;
             var edge = grow.Border(x, z); if (edge <= 0f) return 0f;
             var c = grow.Clear(x, z); if (c < 1.6f) return 0f;
-            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * Wooded(x, z) * edge;
+            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 6f) * Mathf.Max(Wooded(x, z), Mathf.SmoothStep(0f, 1f, (c - 3.5f) / 7f)) * edge;   // well away from anything laid out by hand, the wood closes in
         }
 
         void GrowthMaterials()
@@ -169,7 +169,7 @@ namespace EverythingWorld.World
                 if (i % 3 == 0) FairyRing(ctx, mk, solid, hidden[i], wayIn); else if (i % 3 == 1) WishingOak(ctx, mk, solid, hidden[i], wayIn); else BluebellDell(ctx, mk, solid, hidden[i], wayIn);
             }
             // the trees
-            const float cell = 5f;
+            const float cell = 4.3f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += cell)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += cell)
             {
@@ -196,13 +196,14 @@ namespace EverythingWorld.World
                 else { GrownOak(p, .8f + size * .2f, tone, solid); BigOne(px, pz, 2.2f); oaks++; }
             }
             // the understorey: hawthorn in blossom and foxgloves where the light gets in, bilberry under the trees
-            const float sc = 3.4f;
+            var real = (tk, tl); var tu = new MeshKit(); tk = tu; tl = tu;   // the small plants are their own mesh, drawn only near you
+            const float sc = 2.6f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += sc)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += sc)
             {
                 float px = x + GR(0f, sc), pz = z + GR(0f, sc); var roll = GR(0f, 1f); var s = GR(.8f, 1.4f);
                 var th = Thick(px, pz); if (th < .05f) continue;
-                var c = grow.Clear(px, pz); var want = c < 9f ? .42f : .2f; if (roll > want) continue;
+                var c = grow.Clear(px, pz); var want = c < 9f ? .75f : .7f; if (roll > want) continue;
                 if (!ctx.IsLand(px, pz, 6f) || InNoGrass(px, pz, .5f) || InLake(px, pz, 4f) || NearBig(px, pz, .6f)) continue;
                 var p = ctx.OnGround(px, pz); var tone = WindMesh.Pick(WindMesh.Patch(px, pz, .04f, 67f), 3);
                 if (c < 6f && roll < .07f) { Foxgloves(p); gloves++; }
@@ -214,6 +215,7 @@ namespace EverythingWorld.World
                     bils++;
                 }
             }
+            (tk, tl) = real;
             // the Owl Path's owls, and a toadstool with a lit cap every few steps of the faint ways
             foreach (var pts in owlPaths)
                 for (var i = 7; i < pts.Count - 2; i += 11)
@@ -234,6 +236,8 @@ namespace EverythingWorld.World
             for (var i = 40; i + 8 < walkPoints.Count && roadShots < 4; i += 120) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w < 2 || w >= 400) continue; roadShots++; Shot(ctx, "a trail through the wood " + roadShots, p + up * 1.65f, q + up * 3f); }
             // the wood is its own set of meshes, drawn only out to GrownFar: beyond that it is behind nearer trees and the mist
             foreach (var go in new[] { tk.Build("Folk wood trunks", ctx.Root, false), tl.Build("Soft folk wood crowns", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            var under = tu.Build("Soft folk wood undergrowth", ctx.Root, false); if (under != null) under.AddComponent<CullFar>().far = 110f;
+            Debug.Log($"Soft folk wood undergrowth: {tu.VertexCount / 3} triangles, drawn out to 110 m");
             Debug.Log($"The Folk Woods timing: growing and building the wood {sw.ElapsedMilliseconds} ms");
             Debug.Log($"The Folk Woods: the wood's meshes: {tk.VertexCount / 3 + tl.VertexCount / 3} triangles in all, drawn out to {GrownFar:0} m");
             Debug.Log($"The Folk Woods grew {birches} birch clumps, {oaks} oaks, {pines} pines, {reds} young redwoods, {logs} fallen logs, {thorns} hawthorns, {bils} bilberry, {gloves} foxglove clumps, {owls} owls on the path");

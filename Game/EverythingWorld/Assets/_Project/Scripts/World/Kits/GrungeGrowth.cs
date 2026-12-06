@@ -45,7 +45,7 @@ namespace EverythingWorld.World
             var edge = grow.Border(x, z); if (edge <= 0f) return 0f;
             var c = grow.Clear(x, z); if (c < 1.6f) return 0f;
             var glade = Mathf.SmoothStep(0f, 1f, (WindMesh.Patch(x, z, .011f, 41f) - .22f) / .14f);
-            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 7f) * glade * edge;
+            return Mathf.SmoothStep(0f, 1f, (c - 1.6f) / 7f) * Mathf.Max(glade, Mathf.SmoothStep(0f, 1f, (c - 3.5f) / 7f)) * edge;   // well away from anything laid out by hand, the wood closes in
         }
 
         /// How old the wood is at a spot, 0 to 1: old growth only well away from every road, in its own patches.
@@ -205,7 +205,7 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
                 else if (GrowthField.Lean(ctx, px, pz, 10f) < 3.4f) { Fallen(ctx, solid, p, GR(0f, 180f), GR(18f, 26f), GR(.95f, 1.3f)); nurse++; }
             }
             // the trees
-            const float cell = 6f;
+            const float cell = 5f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += cell)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += cell)
             {
@@ -227,16 +227,17 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
                 else { Hemlock(p, .85f + size * .5f + old * .2f, tone, solid); hemlocks++; }
             }
             // the understorey: vine maple and salal, most where the light gets in
-            const float sc = 3.4f;
+            var real = (tk, tl); var tu = new MeshKit(); tk = tu; tl = tu;   // the small plants are their own mesh, drawn only near you
+            const float sc = 3f;
             for (var x = ctx.MinX; x < ctx.MaxX; x += sc)
             for (var z = ctx.MinZ; z < ctx.MaxZ; z += sc)
             {
                 float px = x + GR(0f, sc), pz = z + GR(0f, sc); var roll = GR(0f, 1f); var s = GR(.8f, 1.5f);
                 var th = Thick(px, pz); if (th < .05f) continue;
-                var c = grow.Clear(px, pz); var want = c < 10f ? .5f : .26f; if (roll > want) continue;
+                var c = grow.Clear(px, pz); var want = c < 10f ? .62f : .52f; if (roll > want) continue;
                 if (!ctx.IsLand(px, pz, 6f) || InNoGrass(px, pz, .5f) || NearBig(px, pz, .8f)) continue;
                 var p = ctx.OnGround(px, pz); var tone = WindMesh.Pick(WindMesh.Patch(px, pz, .04f, 47f), 3);
-                if (WindMesh.Patch(px, pz, .05f, 45f) > .5f) { VineMaple(p, s, tone); vines++; }
+                if (WindMesh.Patch(px, pz, .05f, 45f) > .62f) { VineMaple(p, s, tone); vines++; }
                 else
                 {
                     tl.Blob(salalM[tone], p + up * s * .3f, new Vector3(s * .95f, s * .5f, s * .95f), grng, .34f);
@@ -244,6 +245,7 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
                     salal++;
                 }
             }
+            (tk, tl) = real;
             // foxfire: stumps beside the Back Trail, and a glowing branch every few steps of the faint ways
             foreach (var pts in backTrails)
                 for (var i = 7; i < pts.Count - 2; i += 11)
@@ -266,6 +268,8 @@ var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
             for (var i = 40; i + 8 < walkPoints.Count && roadShots < 3; i += 170) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w < 2 || w >= 400) continue; roadShots++; Shot(ctx, "the road through the wood " + roadShots, p + up * 1.65f, q + up * 3f); }
             // the wood is its own set of meshes, drawn only out to GrownFar: beyond that it is behind nearer trees and the mist
             foreach (var go in new[] { tk.Build("Rainwood trunks", ctx.Root, false), tl.Build("Rainwood boughs", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            var under = tu.Build("Soft rainwood undergrowth", ctx.Root, false); if (under != null) under.AddComponent<CullFar>().far = 110f;
+            Debug.Log($"Soft rainwood undergrowth: {tu.VertexCount / 3} triangles, drawn out to 110 m");
             var tGrown = sw.ElapsedMilliseconds;
             am.Build("Rainwood amber", ctx.Root, false);
             Debug.Log($"The Grunge Rainwood: the amber {(hasAmber ? "runs " + amberRun.Count * 2 + " m from the Heartwood to the Amber Pool" : "found no way to run")}, {seams} old trees weep it");
