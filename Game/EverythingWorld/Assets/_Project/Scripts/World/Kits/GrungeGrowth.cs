@@ -76,11 +76,18 @@ namespace EverythingWorld.World
         // ---------------------------------------------------------------- the ways through, the hidden places, the field
         void GrowWays(LandContext ctx, MeshKit mk, MeshKit solid)
         {
+var sw = System.Diagnostics.Stopwatch.StartNew(); long tTrails, tHidden, tAmber;
             GrowthMaterials(); grng = new System.Random(1994);
             hidden.Clear(); faintWays.Clear(); backTrails.Clear(); bigOnes.Clear();
             grow = null; var field = new GrowthField(ctx, 40f);
             var c2 = new Vector2(center.x, center.z);
+            var memo = new Dictionary<(int, int), float>();
             float Cost(float x, float z)
+            {
+                var key = (Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f)); if (memo.TryGetValue(key, out var known)) return known == 0f && NearPath(x, z, 7f) ? 1.2f : known < 0f ? -1f : 0f;
+                var v = Raw(x, z); memo[key] = v < 0f ? -1f : 0f; return v;
+            }
+            float Raw(float x, float z)
             {
                 if (!ctx.IsLand(x, z, 10f) || InRiver(x, z, 8f) || InNoGrass(x, z, 2f) || InFootprint(ctx, x, z, 5f) || InKeep(x, z, 1.5f)) return -1f;
                 if (Vector2.Distance(new Vector2(x, z), c2) < 30f) return -1f;
@@ -102,6 +109,7 @@ namespace EverythingWorld.World
                 var pts = Trail(ctx, mk, way, 1000 + i, trailM, 1.5f); if (pts == null) continue;
                 backTrails.Add(pts); laid += pts.Count * 2f;
             }
+            tTrails = sw.ElapsedMilliseconds;
             // three hidden places in the old growth: gentle ground, well away from every road and from each other
             var cands = new List<(float lean, Vector3 p)>();
             for (var x = ctx.MinX; x < ctx.MaxX; x += 14f)
@@ -124,7 +132,9 @@ namespace EverythingWorld.World
                 var pts = Trail(ctx, mk, way, 2000 + hidden.Count, faintM, .8f); if (pts == null) continue;
                 hidden.Add(p); faintWays.Add(pts);
             }
+            tHidden = sw.ElapsedMilliseconds;
             AmberWays(ctx, Cost, cands);
+            tAmber = sw.ElapsedMilliseconds;
             // the field of clear ground: roads, trails, places, clearings, the river, whatever the old forest left lying
             foreach (var (p, w) in walkPoints)
             {
@@ -145,6 +155,7 @@ namespace EverythingWorld.World
             foreach (var h in hidden) field.Stamp(h.x, h.z, 6f);
             if (hasAmber) { field.Stamp(amberSource.x, amberSource.z, 8f); field.Stamp(amberPool.x, amberPool.z, 12.5f); }
             grow = field; life.enclosed = p => GrowthField.Enclosed(Thick, p);
+            Debug.Log($"The Grunge Rainwood timing: trails {tTrails} ms, hidden places {tHidden - tTrails} ms, amber ways {tAmber - tHidden} ms, field {sw.ElapsedMilliseconds - tAmber} ms");
             Debug.Log($"The Grunge Rainwood: the Back Trail has {backTrails.Count} stretches ({laid:0} m), {hidden.Count} hidden places in the old growth");
         }
 
@@ -160,7 +171,7 @@ namespace EverythingWorld.World
         void GrowWood(LandContext ctx, MeshKit mk, MeshKit solid)
         {
             if (grow == null) return;
-            tk = new MeshKit(); tl = new MeshKit(); var up = Vector3.up;
+            tk = new MeshKit(); tl = new MeshKit(); var up = Vector3.up; var sw = System.Diagnostics.Stopwatch.StartNew();
             int firs = 0, hemlocks = 0, cedars = 0, greatFirs = 0, alders = 0, maples = 0, snags = 0, nurse = 0, vines = 0, salal = 0, arches = 0, stumps = 0;
             AmberPlaces(ctx, mk, solid);
             // where a trail runs through deep wood, a fallen giant leans across it
@@ -255,8 +266,10 @@ namespace EverythingWorld.World
             for (var i = 40; i + 8 < walkPoints.Count && roadShots < 3; i += 170) { var (p, w) = walkPoints[i]; var (q, w2) = walkPoints[i + 8]; if (w != w2 || w < 2 || w >= 400) continue; roadShots++; Shot(ctx, "the road through the wood " + roadShots, p + up * 1.65f, q + up * 3f); }
             // the wood is its own set of meshes, drawn only out to GrownFar: beyond that it is behind nearer trees and the mist
             foreach (var go in new[] { tk.Build("Rainwood trunks", ctx.Root, false), tl.Build("Rainwood boughs", ctx.Root, false) }) if (go != null) go.AddComponent<CullFar>().far = GrownFar;
+            var tGrown = sw.ElapsedMilliseconds;
             am.Build("Rainwood amber", ctx.Root, false);
             Debug.Log($"The Grunge Rainwood: the amber {(hasAmber ? "runs " + amberRun.Count * 2 + " m from the Heartwood to the Amber Pool" : "found no way to run")}, {seams} old trees weep it");
+            Debug.Log($"The Grunge Rainwood timing: growing {tGrown} ms, building meshes {sw.ElapsedMilliseconds - tGrown} ms");
             Debug.Log($"The Grunge Rainwood: the wood's meshes: {tk.VertexCount / 3 + tl.VertexCount / 3} triangles in all, drawn out to {GrownFar:0} m");
             Debug.Log($"The Grunge Rainwood grew {firs} firs, {hemlocks} hemlocks, {cedars} giant cedars, {greatFirs} great firs, {alders} alders, {maples} maples, {snags} snags, {nurse} nurse logs, {vines} vine maples, {salal} salal, {arches} fallen giants over the trail, {stumps} foxfire stumps");
         }

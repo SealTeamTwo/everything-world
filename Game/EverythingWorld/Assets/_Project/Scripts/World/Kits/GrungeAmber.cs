@@ -65,7 +65,36 @@ namespace EverythingWorld.World
             }
         }
 
-        /// Glowing resin down the trunk of an old tree, and a small pool of it at the foot.
+        /// Roughly how wide an old trunk is at a height (flared at the root).
+        static float TrunkR(float r0, float y) => (y < 1.5f ? Mathf.Lerp(1.72f, 1.1f, Mathf.Clamp01((y + .6f) / 2.1f)) : 1.1f - (y - 1.5f) * .012f) * r0 + .02f;
+
+        /// A run of resin down a trunk: it wanders a little, thickens as it goes down and ends in a bead.
+        void Run(Material m, Vector3 p, Vector3 o, float r0, float top, float bottom, float w)
+        {
+            var sd = Vector3.Cross(Vector3.up, o); spine.Clear(); rad.Clear(); const int n = 5; var wob = GR(0f, 6f);
+            for (var k = 0; k <= n; k++)
+            {
+                var t = k / (float)n; var y = Mathf.Lerp(bottom, top, t);
+                spine.Add(p + o * TrunkR(r0, y) + sd * Mathf.Sin(wob + t * 4f) * w * 1.7f * (1f - t * .3f) + Vector3.up * y); rad.Add(w * Mathf.Lerp(1.5f, .4f, t));
+            }
+            Grown.Tube(am, m, spine, rad, 4);
+            am.Blob(m, spine[0], Vector3.one * w * 2f, grng, .2f);
+        }
+
+        /// A puddle of resin lying on the ground: an uneven edge that follows the ground, a little swollen in the middle.
+        void Puddle(LandContext ctx, Material m, Vector3 c, float r, float lift = .05f, int n = 14)
+        {
+            var up = Vector3.up; var ph = GR(0f, 6f); var mid = ctx.OnGround(c.x, c.z) + up * (lift + r * .035f); Vector3 prev = default;
+            for (var k = 0; k <= n; k++)
+            {
+                var a = k * Mathf.PI * 2f / n; var rr = r * (1f + .2f * Mathf.Sin(3f * a + ph) + .1f * Mathf.Sin(5f * a + ph * 2f));
+                var q = ctx.OnGround(c.x + Mathf.Cos(a) * rr, c.z + Mathf.Sin(a) * rr) + up * lift;
+                if (k > 0) am.Tri(m, prev, q, mid, mid - up);
+                prev = q;
+            }
+        }
+
+        /// Glowing resin down the trunk of an old tree, and a small puddle of it at the foot.
         void Seam(LandContext ctx, Vector3 p, float r0, float reach, int tone)
         {
             if (am == null) return;
@@ -73,12 +102,11 @@ namespace EverythingWorld.World
             for (var k = 0; k < n; k++)
             {
                 var o = Quaternion.Euler(0, yaw + k * (360f / n) + GR(-25f, 25f), 0) * Vector3.forward; var len = reach * GR(.5f, 1f); var m = amberM[Mathf.Clamp(tone + (k == 1 ? 1 : 0), 0, 4)];
-                var a = p + o * r0 * 1.16f + up * 1.5f; var b = p + o * r0 * (1.16f - len * .012f) + up * (1.5f + len);
-                am.Prism(m, a, b - a, .07f + r0 * .035f, Vector3.Distance(a, b), 4, .5f);
-                am.Prism(m, p + o * r0 * 1.62f + up * .1f, a - (p + o * r0 * 1.62f + up * .1f), .06f + r0 * .03f, 1.5f, 4, 1f, 0f, false);
-                var g = ctx.OnGround(p.x + o.x * (r0 * 1.9f + .5f), p.z + o.z * (r0 * 1.9f + .5f));
-                Grown.Pad(am, m, g + up * .05f, new Vector3(.5f + r0 * .35f, .05f, .38f + r0 * .25f), GR(0f, 180f));
-                if (k == 0) halos.Add(g + o * .4f + up * 1.3f, .9f + r0 * .4f, AmberTones[tone], .5f);
+                Run(m, p, o, r0, 1.5f + len, k == 0 ? -.1f : GR(.5f, 2.2f), .045f + r0 * .03f);
+                if (k != 0) continue;
+                var g = ctx.OnGround(p.x + o.x * (r0 * 1.75f + .35f), p.z + o.z * (r0 * 1.75f + .35f));
+                Puddle(ctx, m, g, .45f + r0 * .32f, .05f, 9);
+                halos.Add(g + o * .4f + up * 1.3f, .9f + r0 * .4f, AmberTones[tone], .5f);
             }
             seams++;
         }
@@ -88,19 +116,22 @@ namespace EverythingWorld.World
         {
             am = new MeshKit(); if (!hasAmber) return;
             var up = Vector3.up; var pts = amberRun;
-            // the stream: a slow run of resin lying on the ground, red where it rises, gold where it gathers
+            // the stream: a slow run of resin lying on the ground, red where it rises, gold where it gathers: a dark
+            // crust along its edges, the glowing run, a brighter thread down its middle, and puddles where it has spilled
+            var crust = WorldMaterials.Surface(new Color(.2f, .07f, .03f), Surface.Stone);
+            while (pts.Count > 14 && Vector3.Distance(pts[0], amberSource) < 1.35f * 1.3f * 1.72f + 3.2f) pts.RemoveAt(0);
+            Strip(am, pts, crust, 2.1f, .04f, ctx);
             const int parts = 5; var per = Mathf.Max(2, (pts.Count - 1) / parts + 1);
             for (var k = 0; k < parts; k++)
             {
                 var from = k * per; if (from >= pts.Count - 1) break; var to = Mathf.Min(pts.Count - 1, from + per);
                 var seg = pts.GetRange(from, to - from + 1); if (seg.Count < 2) continue;
-                Strip(am, seg, amberM[k], 1.5f - k * .06f, .07f, ctx);
+                Strip(am, seg, amberM[k], 1.35f, .075f, ctx); Strip(am, seg, amberM[Mathf.Min(4, k + 1)], .4f, .1f, ctx);
             }
             for (var i = 3; i < pts.Count - 2; i += 4)
             {
                 var tone = Mathf.Min(4, i * parts / pts.Count); var d = pts[i + 1] - pts[i - 1]; d.y = 0; d.Normalize(); var sd = Vector3.Cross(up, d) * ((i / 4) % 2 == 0 ? 1f : -1f);
-                var q = ctx.OnGround(pts[i].x + sd.x * 1.1f, pts[i].z + sd.z * 1.1f);
-                Grown.Pad(am, amberM[tone], q + up * .06f, new Vector3(GR(.5f, 1f), .05f, GR(.4f, .8f)), GR(0f, 180f));
+                Puddle(ctx, amberM[tone], pts[i] + sd * GR(.7f, 1.1f), GR(.45f, .9f), .08f, 9);
                 if (i % 8 == 3) halos.Add(pts[i] + up * 1.1f, 1.5f, AmberTones[tone], .4f);
                 if (i % 24 == 11) ArtistBits.PointLight(ctx.Root, pts[i] + up * 1.6f, AmberTones[tone], 13f, 1.5f);
             }
@@ -110,13 +141,22 @@ namespace EverythingWorld.World
             {
                 var c = amberSource; var face = FaceTo(c, pts[Mathf.Min(6, pts.Count - 1)]); var sd = Vector3.Cross(up, face); const float s = 1.3f, r0 = 1.35f * s;
                 Cedar(c, s, 0, solid); BigOne(c.x, c.z, 4f);
-                var a = c + face * r0 * 1.2f + up * 1.2f; var b = c + face * r0 * .95f + up * 13f;
-                am.Prism(amberM[0], a, b - a, .5f, Vector3.Distance(a, b), 4, .25f);
-                foreach (var e in new[] { -1f, 1f }) { var a2 = c + (face + sd * e * .7f).normalized * r0 * 1.18f + up * 1.4f; var b2 = c + (face + sd * e * .5f).normalized * r0 * 1f + up * GR(6f, 9f); am.Prism(amberM[1], a2, b2 - a2, .16f, Vector3.Distance(a2, b2), 4, .4f); }
-                am.Prism(amberM[0], c + face * r0 * 2.3f - up * .1f, (c + face * r0 * 1.2f + up * 1.3f) - (c + face * r0 * 2.3f - up * .1f), .6f, 2.4f, 5, .8f, 0f, false);
-                var pool = ctx.OnGround(c.x + face.x * 5.2f, c.z + face.z * 5.2f);
-                am.Prism(amberM[0], pool - up * .25f, up, 3.1f, .33f, 14);
-                for (var k = 0; k < 9; k++) { var o = Quaternion.Euler(0, k * 40f + 12f, 0) * Vector3.forward; if (Vector3.Dot(o, face) > .75f || Vector3.Dot(o, face) < -.8f) continue; var q = ctx.OnGround(pool.x + o.x * 3.3f, pool.z + o.z * 3.3f); mk.Blob(darkRock, q + up * .15f, new Vector3(GR(.5f, .9f), GR(.3f, .5f), GR(.5f, .8f)), grng, .3f); }
+                // the wound: a dark cleft up the trunk, resin welling out of it in runs of different lengths
+                var cleft = WorldMaterials.Solid(new Color(.05f, .02f, .02f)); var a = c + face * (TrunkR(r0, 1.2f) - .12f) + up * 1.2f; var b = c + face * (TrunkR(r0, 12.5f) - .1f) + up * 12.5f;
+                tk.Prism(cleft, a, b - a, .42f, Vector3.Distance(a, b), 4, .12f);
+                Run(amberM[0], c, face, r0, 12f, -.2f, .16f);
+                foreach (var (ang, top, bot, w, tn) in new[] { (-13f, 9f, -.1f, .09f, 1), (12f, 7.5f, -.1f, .1f, 0), (-24f, 5.5f, 1.4f, .06f, 2), (22f, 4.6f, .9f, .06f, 1), (5f, 14.5f, 9f, .05f, 2), (-6f, 6f, 2.6f, .05f, 1) })
+                    Run(amberM[tn], c, Quaternion.Euler(0, ang, 0) * face, r0, top, bot, w);
+                // it gathers at the foot in a pool with an uneven edge, held in by roots and stones
+                var pool = ctx.OnGround(c.x + face.x * (r0 * 1.72f + 2.5f), c.z + face.z * (r0 * 1.72f + 2.5f));
+                Puddle(ctx, amberM[0], pool, 3.1f, .06f, 22); Puddle(ctx, amberM[1], pool - face * .5f, 1.5f, .1f, 12);
+                foreach (var e in new[] { -1f, 1f }) { var o = (face * .8f + sd * e).normalized; tk.Prism(cedarBark, c + o * r0 * 1.3f + up * .5f, o * 4.6f - up * .9f, .34f, 4.8f, 6, .35f); }
+                for (var k = 0; k < 15; k++)
+                {
+                    var o = Quaternion.Euler(0, k * 24f + 8f, 0) * Vector3.forward; if (Vector3.Dot(o, face) > .86f || Vector3.Dot(o, face) < -.72f) continue;
+                    var q = ctx.OnGround(pool.x + o.x * GR(3.3f, 3.9f), pool.z + o.z * GR(3.3f, 3.9f)); var rs = GR(.45f, .85f);
+                    mk.Blob(k % 3 == 0 ? rock : darkRock, q + up * rs * .3f, new Vector3(rs, rs * .6f, rs * .9f), grng, .3f); if (k % 2 == 0) Grown.Pad(mk, mossBright, q + up * rs * .78f, new Vector3(rs * .7f, .08f, rs * .6f), k * 40f);
+                }
                 var seat = pool + face * 5.6f + sd * 2.4f; LogSeat(mk, seat, FaceTo(seat, c), 2.6f);
                 halos.Add(c + face * (r0 + 1.4f) + up * 6f, 2.6f, AmberTones[0], .5f); halos.Add(pool + up * 1.2f, 2.4f, AmberTones[0], .45f);
                 ArtistBits.PointLight(ctx.Root, pool + up * 2.6f, AmberTones[1], 22f, 2.2f);
@@ -127,9 +167,8 @@ namespace EverythingWorld.World
             // the Amber Pool: where it gathers, gold, and what it has kept
             {
                 var c = amberPool; var back = FaceTo(c, pts[Mathf.Max(0, pts.Count - 8)]);
-                am.Prism(amberM[4], c - up * .5f, up, 6.2f, .6f, 20);
-                am.Prism(amberM[3], c - up * .48f, up, 3.4f, .6f, 14);
-                for (var k = 0; k < 22; k++) { var o = Quaternion.Euler(0, k * 360f / 22f + 5f, 0) * Vector3.forward; if (Vector3.Dot(o, back) > .93f) continue; var q = ctx.OnGround(c.x + o.x * 6.5f, c.z + o.z * 6.5f); mk.Blob(k % 3 == 0 ? rock : darkRock, q + up * .1f, new Vector3(GR(.6f, 1.1f), GR(.35f, .6f), GR(.6f, 1f)), grng, .3f); }
+                Puddle(ctx, amberM[4], c, 6.2f, .07f, 26); Puddle(ctx, amberM[3], c, 3.2f, .12f, 16);
+                for (var k = 0; k < 22; k++) { var o = Quaternion.Euler(0, k * 360f / 22f + 5f, 0) * Vector3.forward; if (Vector3.Dot(o, back) > .93f) continue; var q = ctx.OnGround(c.x + o.x * GR(6.9f, 7.6f), c.z + o.z * GR(6.9f, 7.6f)); mk.Blob(k % 3 == 0 ? rock : darkRock, q + up * .1f, new Vector3(GR(.6f, 1.1f), GR(.35f, .6f), GR(.6f, 1f)), grng, .3f); }
                 noGrass.Add(new Vector3(c.x, 11.5f, c.z));
                 var clear = EverythingWorld.Activities.GolfBuild.Clear("Amber block", new Color(1f, .62f, .12f, .4f)); clear.EnableKeyword("_EMISSION"); clear.SetColor("_EmissionColor", new Color(1f, .5f, .08f) * .35f);
                 var things = 0;

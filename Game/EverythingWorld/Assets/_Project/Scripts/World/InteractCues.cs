@@ -53,22 +53,21 @@ namespace EverythingWorld.World
             var m = new Mesh { name = "Cue shape", vertices = v, triangles = t, normals = ns }; m.RecalculateBounds(); return m;
         }
 
-        /// The seat cue: a disc fading out from a faint middle through a brighter ring to nothing at a ragged,
-        /// wispy edge (each spoke reaches a different distance), drawn flat with its alpha in the vertex colours.
+        /// The seat cue: a clean thin ring lying on the seat, soft at both edges, with the faintest wash of colour
+        /// inside it. Drawn flat, its alpha in the vertex colours.
         static Mesh SoftCircle()
         {
-            const int n = 40; var v = new List<Vector3> { Vector3.zero }; var c = new List<Color> { new Color(1, 1, 1, .32f) }; var t = new List<int>();
+            const int n = 56; var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+            float[] radii = { 0f, .3f, .345f, .375f, .41f, .44f }; float[] alpha = { .1f, .14f, 0f, .95f, .95f, 0f };
             for (var k = 0; k < n; k++)
             {
                 var a = k * Mathf.PI * 2f / n; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var wisp = .5f + .09f * Mathf.Sin(a * 3f + 1f) + .06f * Mathf.Sin(a * 7f + 2f) + .04f * Mathf.Sin(a * 11f);
-                v.Add(d * .3f); c.Add(new Color(1, 1, 1, .62f));
-                v.Add(d * wisp); c.Add(new Color(1, 1, 1, 0f));
+                for (var r = 0; r < radii.Length; r++) { v.Add(d * radii[r]); c.Add(new Color(1, 1, 1, alpha[r])); }
             }
             for (var k = 0; k < n; k++)
             {
-                int i0 = 1 + 2 * k, o0 = i0 + 1, i1 = 1 + 2 * ((k + 1) % n), o1 = i1 + 1;
-                t.AddRange(new[] { 0, i1, i0, i0, i1, o1, i0, o1, o0 });
+                int a0 = k * radii.Length, b0 = ((k + 1) % n) * radii.Length;
+                for (var r = 0; r < radii.Length - 1; r++) t.AddRange(new[] { a0 + r, b0 + r, b0 + r + 1, a0 + r, b0 + r + 1, a0 + r + 1 });
             }
             var ns = new Vector3[v.Count]; for (var i = 0; i < ns.Length; i++) ns[i] = Vector3.up;
             var m = new Mesh { name = "Cue circle", vertices = v.ToArray(), colors = c.ToArray(), triangles = t.ToArray(), normals = ns }; m.RecalculateBounds(); return m;
@@ -154,7 +153,7 @@ namespace EverythingWorld.World
                 // the glow is light enough that the thing keeps its own colours (a black cat stays black); the outline does the telling
                 if (c.shells.Count > 0) { block.SetColor(ColorId, new Color(col.r, col.g, col.b, a)); block.SetFloat(FillId, .06f + .2f * beat); block.SetFloat(RimId, 1.2f); foreach (var r in c.shells) if (r != null) r.SetPropertyBlock(block); }
                 if (c.outlines.Count > 0) { block.SetColor(ColorId, new Color(dim.r, dim.g, dim.b, a)); block.SetFloat(FillId, 1f); block.SetFloat(RimId, 0f); foreach (var r in c.outlines) if (r != null) r.SetPropertyBlock(block); }
-                var mcol = Color.Lerp(col, dim, .35f); if (c.kind == 0) { mcol = Color.Lerp(col, Color.white, .15f); a *= .8f + .2f * beat; }   // the seat circle breathes gently instead of flashing
+                var mcol = Color.Lerp(col, dim, .35f); if (c.kind == 0) { mcol = Color.Lerp(col, Color.white, .45f); a *= .8f + .2f * beat; }   // the seat circle breathes gently instead of flashing
                 block.SetColor(ColorId, new Color(mcol.r, mcol.g, mcol.b, a)); block.SetFloat(FillId, 1f); block.SetFloat(RimId, 0f); c.markerR.SetPropertyBlock(block);
                 switch (c.kind)
                 {
