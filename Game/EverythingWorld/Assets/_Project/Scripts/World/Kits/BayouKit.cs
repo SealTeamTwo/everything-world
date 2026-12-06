@@ -333,7 +333,9 @@ namespace EverythingWorld.World
             Swamp(ctx, mk, solid);
             SongPlaces(ctx, mk, solid);
             BayouPlaces(ctx, mk, solid);   // after everything that was here, before the scatter
+            keepClear.Clear(); scrap = new MeshKit();
             Wilds(ctx, mk, solid);
+            GrowWays(ctx, mk, solid); GrowWood(ctx, mk, solid);
             mk.Build("Bayou", ctx.Root, false);
             solid.BuildCollider("Bayou walls", ctx.Root);
         }

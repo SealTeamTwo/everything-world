@@ -48,16 +48,16 @@ namespace EverythingWorld.World
                 var roll = ctx.Range(0f, 1f);
                 // how much the ground falls across r round the spot: trucks and benches only go where it's level
                 float Fall(float r) { float lo = p.y, hi = p.y; for (var k = 0; k < 8; k++) { var a = k * Mathf.PI / 4f; var h = ctx.Ground(px + Mathf.Cos(a) * r, pz + Mathf.Sin(a) * r); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); } return hi - lo; }
-                if (nearWater && docks < 6 && roll < .22f) { if (Dock(ctx, mk, solid, p)) docks++; else continue; }
-                else if (nearWater && shacks < 5 && roll < .36f) { StiltShack(ctx, mk, solid, p); shacks++; }
+                if (nearWater && docks < 6 && roll < .22f) { if (Dock(ctx, mk, solid, p)) { docks++; Keep(p, 10f); } else continue; }
+                else if (nearWater && shacks < 5 && roll < .36f) { StiltShack(ctx, mk, solid, p); shacks++; Keep(p, 9f); }
                 else if (nearWater && roll < .5f) { Heron(ctx, mk, p); herons++; }
                 else if (nearRoad && trucks < 3 && roll < .12f) { if (Fall(2.7f) > .45f) continue; Pickup(ctx, mk, solid, p, Quaternion.Euler(0, ctx.Range(0, 360f), 0) * Vector3.forward, new Color(.55f, .3f, .2f)); trucks++; }
                 else if (nearRoad && benches < 7 && roll < .24f) { if (Fall(1.6f) > .3f) continue; Bench(ctx, mk, solid, p); benches++; }
-                else if (roll < .42f) { for (var k = 0; k < ctx.Rng.Next(1, 3); k++) { var q = ctx.OnGround(px + ctx.Range(-7f, 7f), pz + ctx.Range(-7f, 7f)); if (WaterAt(q.x, q.z, 3f, out _) || NearPath(q.x, q.z, 4f) || InFootprint(ctx, q.x, q.z, 2f)) continue; LiveOak(ctx, mk, q, ctx.Range(1.1f, 1.6f)); } oaks++; }
-                else if (roll < .58f) { Palmettos(ctx, p); palms++; }
-                else if (roll < .64f && camps < 4) { Camp(ctx, mk, solid, p); camps++; }
-                else if (roll < .7f && hammocks < 3) { Hammock(ctx, mk, solid, p); hammocks++; }
-                else if (roll < .82f) { CypressTree(ctx, mk, p, ctx.Range(.9f, 1.3f), -999f); cypress++; }
+                else if (roll < .42f) { var real = soft; soft = scrap; scrapping = true; for (var k = 0; k < ctx.Rng.Next(1, 3); k++) { var q = ctx.OnGround(px + ctx.Range(-7f, 7f), pz + ctx.Range(-7f, 7f)); if (WaterAt(q.x, q.z, 3f, out _) || NearPath(q.x, q.z, 4f) || InFootprint(ctx, q.x, q.z, 2f)) continue; LiveOak(ctx, scrap, q, ctx.Range(1.1f, 1.6f)); } soft = real; scrapping = false; continue; }   // the grown wood takes the old scattered trees' place: same dice, nothing built
+                else if (roll < .58f) { var real = soft; soft = scrap; Palmettos(ctx, p); soft = real; continue; }
+                else if (roll < .64f && camps < 4) { Camp(ctx, mk, solid, p); camps++; Keep(p, 6f); }
+                else if (roll < .7f && hammocks < 3) { Hammock(ctx, mk, solid, p); hammocks++; Keep(p, 5f); }
+                else if (roll < .82f) { var real = soft; soft = scrap; scrapping = true; CypressTree(ctx, scrap, p, ctx.Range(.9f, 1.3f), -999f); soft = real; scrapping = false; continue; }
                 else continue;
                 noGrass.Add(new Vector3(px, 4f, pz));
             }
@@ -86,6 +86,7 @@ namespace EverythingWorld.World
                 var kp = at + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r); kp.y = Mathf.Max(ctx.Ground(kp.x, kp.z), waterY - .4f) - .2f;
                 mk.Cone(bark, kp, ctx.Range(.15f, .25f), ctx.Range(.4f, .9f), 5);
             }
+            if (scrapping) return;
             ArtistBits.PostCollider(ctx.Root, at, h * .7f, .6f * s);
             ArtistBits.PostCollider(ctx.Root, at, 1.2f, .85f * s);   // the flared foot is wider than the trunk
             noGrass.Add(new Vector3(at.x, 1.5f * s, at.z));
@@ -119,6 +120,7 @@ namespace EverythingWorld.World
                 for (var m = 0; m < 4; m++) HangMoss(ctx, Vector3.Lerp(crown, tip, ctx.Range(.4f, 1f)) - up * .2f, ctx.Range(1.5f, 3.2f) * Mathf.Min(1.3f, s));
             }
             soft.Blob(oakLeaf, crown + up * 2.6f * s, new Vector3(4f, 2f, 4f) * s, ctx.Rng, .3f);
+            if (scrapping) return;
             ArtistBits.PostCollider(ctx.Root, at, h, .8f * s);
             noGrass.Add(new Vector3(at.x, 1.5f * s, at.z));
         }

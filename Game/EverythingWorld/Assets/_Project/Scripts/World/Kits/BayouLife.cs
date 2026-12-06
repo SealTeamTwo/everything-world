@@ -22,6 +22,7 @@ namespace EverythingWorld.World
         public List<Vector3> pools = new List<Vector3>(), fires = new List<Vector3>(), bridges = new List<Vector3>(), herons = new List<Vector3>();
         public List<Renderer> lanterns = new List<Renderer>();
         public Light mountainLight;
+        public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere; Camera viewCam;
         public Transform steamer, steamerWheel;
         public int steamerIndex;
         public (Vector3 hang, Vector3 seat) ropeSwing;
@@ -204,6 +205,11 @@ namespace EverythingWorld.World
         {
             var dt = Time.deltaTime; var t = Time.time; var now = SharedChance.Now;
             var here = SkyDirector.Instance != null && SkyDirector.Instance.CurrentLand == Land;
+            if (viewCam == null) viewCam = Camera.main;
+            var wantView = here && enclosed != null && viewCam != null ? Mathf.Lerp(1f, .5f, enclosed(viewCam.transform.position)) : 1f;
+            viewScale = Mathf.MoveTowards(viewScale, wantView, dt * .2f);
+            if (here) LandCuller.ViewScale = viewScale; else if (wasHere) LandCuller.ViewScale = 1f;
+            wasHere = here;
             var d = MusicDirector.Instance;
             var playing = d != null && d.CurrentSlot.IsValid;
             var energy = SurpriseDirector.Energy;
