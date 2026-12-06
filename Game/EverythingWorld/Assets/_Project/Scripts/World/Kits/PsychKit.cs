@@ -138,7 +138,7 @@ namespace EverythingWorld.World
         {
             MakeMaterials(); groundCtx = ctx;
             halos = new GlowHalos(); soft = new MeshKit();
-            pathCells.Clear(); walkPoints.Clear(); facing.Clear(); noGrass.Clear(); plates.Clear();
+            pathCells.Clear(); walkPoints.Clear(); facing.Clear(); noGrass.Clear(); plates.Clear(); keepClear.Clear(); scrap = new MeshKit();
             center = ctx.Plaza;
             life = new GameObject("Psychedelic life").AddComponent<PsychLife>();
             life.transform.SetParent(ctx.Root, false);
@@ -148,7 +148,10 @@ namespace EverythingWorld.World
             RainbowRoads(ctx, mk, solid);
             Paths(ctx, mk, solid);
             Places(ctx, mk, solid);
-            Wilds(ctx, mk, solid);
+            scrapRoot = new GameObject("Scrap").transform; scrapRoot.gameObject.SetActive(false);
+            growing = true; Wilds(ctx, mk, solid); growing = false;   // the old scattered mushroom groups give way to the grown forest (PsychGrowth)
+            Object.Destroy(scrapRoot.gameObject);
+            GrowWays(ctx, mk, solid); GrowWood(ctx, mk, solid);
             mk.Build("Wilds", ctx.Root, false);
             soft.Build("Soft wilds", ctx.Root, false);
             solid.BuildCollider("Wilds walls", ctx.Root);
@@ -199,15 +202,15 @@ namespace EverythingWorld.World
         /// A mushroom: a pale stalk, a domed cap in a bright colour with white spots, and a glowing underside.
         void Mushroom(LandContext ctx, MeshKit mk, MeshKit solid, Vector3 at, float s, int colour)
         {
-            var up = Vector3.up; var h = 3.2f * s; var capR = 2.2f * s;
+            var up = Vector3.up; var h = 3.2f * s; var capR = 2.2f * s; var soft = this.soft; var root = ctx.Root; if (growing) { mk = scrap; solid = scrap; soft = scrap; root = scrapRoot; }
             mk.Prism(stalk, at - up * .3f, up, .35f * s, h + .3f, 8, .8f);
             var top = at + up * h;
             soft.Blob(WorldMaterials.Surface(Rainbow[colour % Rainbow.Length], World.Surface.Painted), top + up * .45f * s, new Vector3(capR, .9f * s, capR), ctx.Rng, .1f);
             mk.Prism(capGlow[colour % capGlow.Length], top - up * .05f, up, capR * .92f, .1f, 14);
             for (var k = 0; k < 6; k++) { var d = Quaternion.Euler(0, k * 60f + ctx.Range(-20f, 20f), 0) * Vector3.forward; soft.Blob(white, top + up * (.75f * s) + d * capR * ctx.Range(.35f, .7f), new Vector3(.3f, .12f, .3f) * s, ctx.Rng, .2f); }
-            ArtistBits.PostCollider(ctx.Root, at, h, .4f * s);
+            ArtistBits.PostCollider(root, at, h, .4f * s);
             if (h < 3f) solid.Prism(stalk, top - up * .1f, up, capR * .9f, .9f * s + .1f, 12);   // a cap low enough to walk into
-            noGrass.Add(new Vector3(at.x, capR * .5f, at.z));
+            if (!growing) noGrass.Add(new Vector3(at.x, capR * .5f, at.z));
         }
 
         void Strip(MeshKit mk, List<Vector3> pts, float w, float lift, int startColour)
@@ -338,14 +341,14 @@ namespace EverythingWorld.World
                 if (!Open(ctx, px, pz, 4f)) continue;
                 var p = ctx.OnGround(px, pz); var roll = ctx.Range(0f, 1f);
                 var forest = Mathf.PerlinNoise(px * .006f + 3f, pz * .006f + 1f);
-                if (forest > .56f && roll < .55f) { var kind = Mathf.FloorToInt(Mathf.PerlinNoise(px * .004f + 9f, pz * .004f) * 4f) % 4; var pal = Mathf.FloorToInt(Mathf.PerlinNoise(px * .005f, pz * .005f + 5f) * 6f) % Rainbow.Length; for (var k = 0; k < ctx.Rng.Next(2, 5); k++) Shroom(ctx, mk, solid, ctx.OnGround(px + ctx.Range(-8f, 8f), pz + ctx.Range(-8f, 8f)), ctx.Range(.6f, 2f) * (.5f + forest), (pal + (k % 2)) % Rainbow.Length, kind); shrooms++; }
+                if (forest > .56f && roll < .55f) { var kind = Mathf.FloorToInt(Mathf.PerlinNoise(px * .004f + 9f, pz * .004f) * 4f) % 4; var pal = Mathf.FloorToInt(Mathf.PerlinNoise(px * .005f, pz * .005f + 5f) * 6f) % Rainbow.Length; for (var k = 0; k < ctx.Rng.Next(2, 5); k++) Shroom(ctx, mk, solid, ctx.OnGround(px + ctx.Range(-8f, 8f), pz + ctx.Range(-8f, 8f)), ctx.Range(.6f, 2f) * (.5f + forest), (pal + (k % 2)) % Rainbow.Length, kind); shrooms++; continue; }
                 else if (forest <= .56f && roll < .3f) { Desert(ctx, mk, solid, p); }
                 else if (roll < .62f) { Crystals(ctx, mk, solid, p); crystals++; }
                 else if (roll < .78f && vans < 0 && NearPath(px, pz, 14f)) { Camper(ctx, mk, solid, p, vans); vans++; }
                 else if (roll < .86f && lamps < 10) { LavaLamp(ctx, mk, p, ctx.Range(.6f, 1f), lamps % Rainbow.Length); lamps++; }
                 else if (roll < .93f) { Spiral(ctx, mk, p); spirals++; }
                 else continue;
-                noGrass.Add(new Vector3(px, 5f, pz));
+                noGrass.Add(new Vector3(px, 5f, pz)); Keep(p, 2.2f);
             }
             Debug.Log($"The Psychedelic Wilds: {shrooms} mushroom groups, {crystals} crystal clusters, {vans} camper vans, {lamps} lava lamps, {spirals} spiral plants");
         }
@@ -354,22 +357,22 @@ namespace EverythingWorld.World
         /// and a clump of little ones.
         void Shroom(LandContext ctx, MeshKit mk, MeshKit solid, Vector3 at, float s, int colour, int kind)
         {
-            var up = Vector3.up; var col = WorldMaterials.Surface(Rainbow[colour % Rainbow.Length], World.Surface.Painted);
+            var up = Vector3.up; var col = WorldMaterials.Surface(Rainbow[colour % Rainbow.Length], World.Surface.Painted); var soft = this.soft; var root = ctx.Root; if (growing) { mk = scrap; solid = scrap; soft = scrap; root = scrapRoot; }
             // each one turned its own way (from where it stands, so nothing else moves): same-shaped neighbours'
             // faces are then never parallel, so they can't line up in one plane and flicker
             var turn = Mathf.Repeat(at.x * 7.31f + at.z * 3.17f, 36f);
             switch (kind)
             {
                 case 1: // tall and pointed
-                    { var h = 5f * s; mk.Prism(stalk, at - up * .3f, up, .25f * s, h, 8, .7f); soft.Cone(col, at + up * h, 1.1f * s, 2.4f * s, 10, turn); mk.Prism(capGlow[colour % capGlow.Length], at + up * (h - .05f), up, 1f * s, .08f, 10); ArtistBits.PostCollider(ctx.Root, at, h, .3f * s); break; }
+                    { var h = 5f * s; mk.Prism(stalk, at - up * .3f, up, .25f * s, h, 8, .7f); soft.Cone(col, at + up * h, 1.1f * s, 2.4f * s, 10, turn); mk.Prism(capGlow[colour % capGlow.Length], at + up * (h - .05f), up, 1f * s, .08f, 10); ArtistBits.PostCollider(root, at, h, .3f * s); break; }
                 case 2: // wide flat plate on a short thick stalk
                     { var h = 2.2f * s;
                       // a plate whose flat faces land within a few mm of an overlapping neighbour's would flicker: lift it a little
                       for (var tries = 0; tries < 20 && plates.Exists(o => Vector2.Distance(new Vector2(o.c.x, o.c.z), new Vector2(at.x, at.z)) < o.r + 3f * s && System.Array.Exists(o.ys, y => System.Array.Exists(new[] { at.y + h - .04f, at.y + h, at.y + h + .02f, at.y + h + .45f * s }, y2 => Mathf.Abs(y - y2) < .004f))); tries++) h += .006f;
                       plates.Add((at, 3f * s, new[] { at.y + h - .04f, at.y + h, at.y + h + .02f, at.y + h + .45f * s }));
-                      mk.Prism(stalk, at - up * .3f, up, .5f * s, h, 10, .85f); soft.Prism(col, at + up * h, up, 3f * s, .45f * s, 16, .7f, turn); mk.Prism(capGlow[colour % capGlow.Length], at + up * (h - .04f), up, 2.8f * s, .06f, 16); ArtistBits.PostCollider(ctx.Root, at, h, .5f * s); if (h < 3f) solid.Prism(stalk, at + up * (h - .05f), up, 2.9f * s, .45f * s + .05f, 12); noGrass.Add(new Vector3(at.x, 3f * s, at.z)); break; }
+                      mk.Prism(stalk, at - up * .3f, up, .5f * s, h, 10, .85f); soft.Prism(col, at + up * h, up, 3f * s, .45f * s, 16, .7f, turn); mk.Prism(capGlow[colour % capGlow.Length], at + up * (h - .04f), up, 2.8f * s, .06f, 16); ArtistBits.PostCollider(root, at, h, .5f * s); if (h < 3f) solid.Prism(stalk, at + up * (h - .05f), up, 2.9f * s, .45f * s + .05f, 12); if (!growing) noGrass.Add(new Vector3(at.x, 3f * s, at.z)); break; }
                 case 3: // a clump of little ones
-                    { for (var k = 0; k < 7; k++) { var p = at + new Vector3(ctx.Range(-1.4f, 1.4f), 0, ctx.Range(-1.4f, 1.4f)) * s; p.y = ctx.Ground(p.x, p.z); var h = ctx.Range(.5f, 1.1f) * s; mk.Prism(stalk, p - up * .1f, up, .08f * s, h, 6); soft.Blob(col, p + up * h, new Vector3(.4f, .25f, .4f) * s, ctx.Rng, .1f); mk.Prism(capGlow[(colour + k) % capGlow.Length], p + up * (h - .03f), up, .32f * s, .04f, 8); if (h > .45f) ArtistBits.PostCollider(ctx.Root, p, h + .2f * s, .35f * s); } break; }
+                    { for (var k = 0; k < 7; k++) { var p = at + new Vector3(ctx.Range(-1.4f, 1.4f), 0, ctx.Range(-1.4f, 1.4f)) * s; p.y = ctx.Ground(p.x, p.z); var h = ctx.Range(.5f, 1.1f) * s; mk.Prism(stalk, p - up * .1f, up, .08f * s, h, 6); soft.Blob(col, p + up * h, new Vector3(.4f, .25f, .4f) * s, ctx.Rng, .1f); mk.Prism(capGlow[(colour + k) % capGlow.Length], p + up * (h - .03f), up, .32f * s, .04f, 8); if (h > .45f) ArtistBits.PostCollider(root, p, h + .2f * s, .35f * s); } break; }
                 default: Mushroom(ctx, mk, solid, at, s, colour); break;
             }
         }

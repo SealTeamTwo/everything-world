@@ -17,6 +17,7 @@ namespace EverythingWorld.World
         const string Land = "The Psychedelic Wilds";
         public Vector3 center, spiral, tower, rainCloud, dead, tower2, generator;
         public Material[] capGlow = new Material[0];
+        public System.Func<Vector3, float> enclosed; float viewScale = 1f; bool wasHere; Camera viewCam;
         public Transform[] bears = new Transform[0];
         public Transform rainBox, eye, kaleidoscope;
         public Material bell, iris, radio, beacon;
@@ -95,6 +96,12 @@ namespace EverythingWorld.World
         {
             var dt = Time.deltaTime; var t = Time.time;
             var here = SkyDirector.Instance != null && SkyDirector.Instance.CurrentLand == Land;
+            // shut in by the mushroom forest, less of the far world is drawn
+            if (viewCam == null) viewCam = Camera.main;
+            var wantView = here && enclosed != null && viewCam != null ? Mathf.Lerp(1f, .5f, enclosed(viewCam.transform.position)) : 1f;
+            viewScale = Mathf.MoveTowards(viewScale, wantView, dt * .2f);
+            if (here) LandCuller.ViewScale = viewScale; else if (wasHere) LandCuller.ViewScale = 1f;
+            wasHere = here;
             var d = MusicDirector.Instance; var playing = d != null && d.CurrentSlot.IsValid;
             var energy = SurpriseDirector.Energy;
             var id = MusicDirector.ForcedTrackId ?? (playing ? d.CurrentSlot.track.id : null);
